@@ -305,17 +305,39 @@ async function api(path, body, method = body ? 'POST' : 'GET') {
     body: JSON.stringify(body),
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok)
-    throw Error(data.error || 'Service unavailable. Sign in again if your session expired.');
+  if (!response.ok) {
+    const error = Error(data.error || 'Service unavailable. Try again shortly.');
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
-async function startTeam() {
+function reflectSession() {
+  const name = account?.name || 'Guest';
+  document.querySelector('#page-overview h1 span').textContent = name;
+  document.querySelector('.profile-info h4').textContent = name;
+  document.querySelector('.profile-info p').textContent = account ? 'Team · ' + account.role : 'Local workspace';
+  document.querySelectorAll('.avatar, .top-avatar').forEach(el => el.textContent = name[0].toUpperCase());
+  const banner = byId('signedIn');
+  banner.hidden = !account;
+  if (account) {
+    byId('identity').textContent = 'Signed in as ' + name + ' · ' + account.role;
+    byId('openShared').onclick = () => byId('teamShortcut').click();
+    byId('exitTeam').onclick = () => byId('logout').click();
+  }
+}
+async function startTeam(afterLogin = false) {
   const team = byId('team');
   try {
     account = await api('me');
-  } catch {
+  } catch (err) {
+    if (afterLogin) throw Error(err.status === 401
+      ? 'Session not saved. Allow cookies for this site, then sign in with a fresh code.'
+      : 'Could not verify your session. Refresh before trying again.');
     account = null;
+    if (err.status !== 401) showToast('Unable to check team session. Please refresh.', 'error');
   }
+  reflectSession();
   byId('teamShortcut').querySelector('span').textContent = account ? 'Team workspace' : 'Team sign-in';
   team.innerHTML = '<h3>Team workspace</h3><output id="teamMsg"></output>';
   if (!account) {
@@ -327,7 +349,7 @@ async function startTeam() {
       <form id="login"><label>Username<input name="name" autocomplete="username" pattern="[a-z0-9_\\-]{3,32}" required></label>
       <label>Password · 12–128 characters<input type="password" name="password" autocomplete="current-password" required minlength="12" maxlength="128"></label>
       <label>Authenticator code<input name="code" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}"></label>
-      <button class="primary-btn">Sign in</button></form>
+      <button class="primary-btn">Sign in</button><output id="loginFeedback" role="status" aria-live="polite"></output></form>
 `,
     );
     let register = false;
@@ -350,11 +372,26 @@ async function startTeam() {
     });
     byId('login').onsubmit = async (e) => {
       e.preventDefault();
+      const submit = e.target.querySelector('button');
+      const feedback = byId('loginFeedback');
+      if (submit.disabled) return;
+      submit.disabled = true;
+      feedback.textContent = register ? 'Creating your account…' : 'Checking your sign-in…';
       try {
-        await api('login', { ...Object.fromEntries(new FormData(e.target)), register });
-        await startTeam();
+        const result = await api('login', { ...Object.fromEntries(new FormData(e.target)), register });
+        if (!result.ok) throw Error('Unexpected response. Please refresh and try again.');
+        await startTeam(true);
+        history.replaceState(null, '', location.pathname + location.search);
+        showPage('overview');
+        window.scrollTo(0, 0);
+        byId('identity').focus({ preventScroll: true });
+        showToast(register ? 'Account created. You are signed in.' : 'Signed in successfully.', 'success');
       } catch (err) {
-        byId('teamMsg').textContent = err.message;
+        feedback.textContent = err.message + (err.status === 400 ? ' Use the next six-digit code from your authenticator.' : '');
+        e.target.elements.code.value = '';
+        feedback.scrollIntoView({ block: 'nearest' });
+      } finally {
+        submit.disabled = false;
       }
     };
     return;
@@ -371,6 +408,7 @@ async function startTeam() {
   );
   bind('logout', 'click', 'teamMsg', async () => {
     await api('logout', {});
+    history.replaceState(null, '', location.pathname + '#team');
     location.reload();
   });
   bind('refreshTeam', 'click', 'teamMsg', async () => {

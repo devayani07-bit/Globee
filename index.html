@@ -103,6 +103,14 @@
             <button class="date-button" data-goto="analytics"><i data-lucide="activity"></i>Live Overview<i data-lucide="chevron-down"></i></button>
           </section>
 
+          <div id="signedIn" hidden>
+            <div class="panel flexrow" style="margin-bottom:18px;gap:12px">
+              <div><strong id="identity" tabindex="-1" style="color:var(--success);overflow-wrap:anywhere"></strong>
+                <p class="welcome-description">Scans stay on this device. Open Investigate to share a case.</p></div>
+              <button id="openShared" class="primary-btn">Team cases</button>
+              <button id="exitTeam" class="ghost">Sign out</button>
+            </div>
+          </div>
           <section class="scanner-card">
             <div class="scanner-heading">
               <div class="scanner-icon"><i data-lucide="scan-search"></i></div>
@@ -454,7 +462,7 @@
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
   <script src="script.js?v=20"></script>
-  <script src="workspace.js?v=21"></script>
+  <script src="workspace.js?v=22"></script>
 </body>
 </html>
 
