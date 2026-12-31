@@ -9,7 +9,7 @@ function app() {
   });
   const w = dom.window;
   w.eval(
-    ['script.js', 'workspace.js'].map((f) => fs.readFileSync(f, 'utf8')).join('\n') +
+    ['model.js', 'script.js', 'workspace.js'].map((f) => fs.readFileSync(f, 'utf8')).join('\n') +
       '\nObject.assign(window,{analyzeURL,reviewEmail,trainModel,prediction,importURLs,reportRows});',
   );
   w.document.dispatchEvent(new w.Event('DOMContentLoaded'));
@@ -67,5 +67,18 @@ test('QR image roundtrip and safe text handling', async () => {
   const pixels = require('pngjs').PNG.sync.read(png);
   const qr = require('jsqr')(new Uint8ClampedArray(pixels.data), pixels.width, pixels.height);
   assert.equal(w.analyzeURL(qr.data).riskScore, 70);
+  w.close();
+});
+test('bundled model and online check boundaries', async () => {
+  const w = app();
+  assert.equal(w.analyzeURL(sample).ml, 'Phishing-like pattern');
+  assert.equal(w.analyzeURL('https://github.com').ml, 'No strong ML signal');
+  assert.equal(w.analyzeURL('https://amazon.in/login').riskScore, 0);
+  const { digest, validHost, publicAddress } = await import('../backend/intelligence.mjs');
+  assert.equal(digest('https://example.org/#part'), digest('https://example.org/'));
+  for (const host of ['localhost', 'example.test', '127.0.0.1', 'example.org:444'])
+    assert.equal(validHost(host), false);
+  for (const ip of ['127.0.0.1', '192.168.1.2', '169.254.169.254', '10.1.1.1', '::1'])
+    assert.equal(publicAddress(ip), false);
   w.close();
 });

@@ -70,12 +70,14 @@ function saveTheme(theme) {
 const INDICATOR_DEFS = [
   {
     id: 'brandAction', label: 'Possible brand impersonation', weight: 25, icon: 'shield-alert',
-    detail: 'A PayPal, Microsoft or GitHub name appears outside its primary .com domain alongside a login, verification or password request. Check the destination independently. Legitimate alternate domains may also match.',
+    detail: 'A recognized brand name appears outside its primary .com domain alongside a login, verification or password request. Check the destination independently. Legitimate alternate domains may also match.',
     test: ({ hostname, parsed }) => {
       const host = hostname.toLowerCase().replace(/\.$/, '');
       const tokens = host.split(/[.-]/);
-      const mismatch = ['paypal', 'microsoft', 'github'].some((brand) => {
+      const mismatch = ['paypal', 'microsoft', 'github', 'google', 'amazon', 'apple', 'netflix', 'instagram', 'facebook', 'dropbox', 'linkedin'].some((brand) => {
         const primary = brand + '.com';
+        if ((brand === 'amazon' && /(^|\.)amazon\.(in|co\.uk|ca|de|co\.jp)$/.test(host)) ||
+            (brand === 'google' && /(^|\.)google\.(co\.in|co\.uk|de|ca)$/.test(host))) return false;
         return tokens.includes(brand) && host !== primary && !host.endsWith('.' + primary);
       });
       if (!mismatch) return false;
@@ -184,6 +186,7 @@ function analyzeURL(rawInput) {
   return {
     id: 'scan_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
     scannedURL: normalized,
+    ml: modelSignal(normalized),
     hostname,
     riskScore,
     riskLevel,
@@ -557,6 +560,7 @@ function buildSummaryReportText(scans) {
   } else {
     scans.slice(0, 10).forEach((s) => {
       lines.push(`  [${s.riskLevel}] ${s.scannedURL}  (score ${s.riskScore}/100, ${formatDateTime(s.createdAt)})`);
+      Object.entries(reportFacts(s)).forEach(([k,v])=>lines.push("    "+k+" · "+v));
     });
   }
   lines.push('');
@@ -582,13 +586,13 @@ function downloadBlob(content, filename, mime) {
 }
 
 function exportCSV(all = false) {
-  const headers = ['Scanned URL', 'Risk Score', 'Risk Level', 'Indicators', 'Scan Date'];
+  const headers = ['Scanned URL', 'Risk Score', 'Risk Level', 'Indicators', 'Scan Date', 'Review', 'Brand impersonation', 'ML assessment', 'Domain age', 'TLS certificate', 'Phishing feed', 'Recommendation'];
   const rows = (all === true ? state.scans : reportRows()).map((s) => [
     s.scannedURL,
     s.riskScore,
     s.riskLevel,
     (s.indicators || []).map((i) => i.label).join('; '),
-    formatDateTime(s.createdAt)
+    formatDateTime(s.createdAt), s.review || '', ...Object.values(reportFacts(s))
   ]);
   const csv = [headers, ...rows]
     .map((row) => row.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
@@ -721,6 +725,11 @@ function wireScannerForm(formEl, inputEl, resultEl, detailed) {
 
 function runScan(rawValue, resultEl, detailed, inputEl) {
   const outcome = analyzeURL(rawValue);
+  if(!outcome.error) {
+    resultEl.classList.remove('scanned');
+    void resultEl.offsetWidth;
+    resultEl.classList.add('scanned');
+  }
   if (!outcome.error) outcome.source = inputEl?.id === 'qrFile' ? 'QR' : 'URL';
   renderScanOutcome(resultEl, outcome, { detailed });
 

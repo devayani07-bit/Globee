@@ -1,3 +1,4 @@
+import { check, validHost } from './intelligence.mjs';
 import QRCode from 'qrcode';
 import express from 'express';
 import session from 'express-session';
@@ -65,6 +66,7 @@ const html = readFileSync('index.html', 'utf8')
   .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/jsqr[^"]+/, '/jsQR.js');
 app.get('/', (_, res) => res.type('html').send(html));
 for (const file of [
+  'model.js',
   'script.js',
   'workspace.js',
   'style.css',
@@ -132,6 +134,12 @@ app.get('/api/health', async (_req, res) => {
   } catch {
     res.status(503).json({ status: 'unavailable' });
   }
+});
+app.post('/api/inspect', limit(8, 60000), async (req, res) => {
+  const { host, hash } = req.body || {};
+  if (!validHost(host) || typeof hash !== 'string' || !/^[0-9a-f]{64}$/.test(hash))
+    return fail(res, 'Use a public domain with a recognized suffix.');
+  res.json(await check(host, hash));
 });
 const authLimit = limit(12, 15 * 60000);
 app.post('/api/enroll', authLimit, async (req, res) => {

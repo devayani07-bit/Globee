@@ -115,13 +115,7 @@ function currentModel() {
 function scanActions(s, detail = false) {
   const model = currentModel();
   const id = escapeHtml(s.id);
-  const advice =
-    s.riskLevel === 'High'
-      ? 'Avoid opening this link. Verify through the official site.'
-      : s.riskLevel === 'Medium'
-        ? 'Verify the domain before entering personal information.'
-        : 'Low risk does not guarantee safety.';
-  return `<p>${advice}</p>${model ? '<p>Experimental model · ' + prediction(s, model) + '</p>' : ''}
+  return `${evidence(s)}${model ? '<p>Experimental model · ' + prediction(s, model) + '</p>' : ''}
     <div class="flexrow">${detail ? ['Open', 'Resolved', 'False positive'].map((v) => `<button class="ghost" data-review="${id}" data-decision="${v}">${v}</button>`).join('') : `<button class="ghost" data-view-scan="${id}">Investigate</button>`}</div>
     ${detail ? '<p>Review · ' + escapeHtml(s.review || 'Open') + '</p>' + (s.events || []).map((e) => '<p>' + escapeHtml(formatDateTime(e.at) + ' · ' + e.action) + '</p>').join('') : ''}
     ${detail && account ? `<div class="flexrow"><button class="ghost" data-share="${id}">Share host & score with team</button>${account.intel ? `<button class="ghost" data-lookup="${id}">Send hostname to VirusTotal</button>` : ''}</div><output id="remoteResult"></output>` : ''}`;
@@ -145,7 +139,7 @@ function refreshWorkspace() {
     : '<p>No matching incidents. Medium and high risk scans appear here automatically.</p>';
   byId('modelStatus').textContent = currentModel()
     ? 'Model active · ' + currentModel().n + ' training examples'
-    : 'No model trained';
+    : 'Built-in model active · 188,212 training examples. Optional custom model not loaded.';
   byId('dayInfo').textContent = '';
   byId('analyticsWeeklyChart')
     .querySelectorAll('.chart-column')
@@ -288,12 +282,14 @@ document.addEventListener('DOMContentLoaded', () => {
   if (document.querySelector('meta[name="team-server"]')) {
     const openTeam = () => {
       showPage('cases');
-      byId('team').scrollIntoView({block:'start'});
+      byId('team').scrollIntoView({ block: 'start' });
       closeMobileSidebar();
     };
     byId('teamShortcut').href = '#team';
     byId('teamShortcut').onclick = openTeam;
-    startTeam().then(() => { if (location.hash === '#team') openTeam(); });
+    startTeam().then(() => {
+      if (['#team', '#register'].includes(location.hash)) openTeam();
+    });
   }
 });
 
@@ -316,8 +312,12 @@ function reflectSession() {
   const name = account?.name || 'Guest';
   document.querySelector('#page-overview h1 span').textContent = name;
   document.querySelector('.profile-info h4').textContent = name;
-  document.querySelector('.profile-info p').textContent = account ? 'Team · ' + account.role : 'Local workspace';
-  document.querySelectorAll('.avatar, .top-avatar').forEach(el => el.textContent = name[0].toUpperCase());
+  document.querySelector('.profile-info p').textContent = account
+    ? 'Team · ' + account.role
+    : 'Local workspace';
+  document
+    .querySelectorAll('.avatar, .top-avatar')
+    .forEach((el) => (el.textContent = name[0].toUpperCase()));
   const banner = byId('signedIn');
   banner.hidden = !account;
   if (account) {
@@ -331,9 +331,12 @@ async function startTeam(afterLogin = false) {
   try {
     account = await api('me');
   } catch (err) {
-    if (afterLogin) throw Error(err.status === 401
-      ? 'Session not saved. Allow cookies for this site, then sign in with a fresh code.'
-      : 'Could not verify your session. Refresh before trying again.');
+    if (afterLogin)
+      throw Error(
+        err.status === 401
+          ? 'Session not saved. Allow cookies for this site, then sign in with a fresh code.'
+          : 'Could not verify your session. Refresh before trying again.',
+      );
     account = null;
     if (err.status !== 401) showToast('Unable to check team session. Please refresh.', 'error');
   }
@@ -343,30 +346,77 @@ async function startTeam(afterLogin = false) {
   if (!account) {
     team.insertAdjacentHTML(
       'beforeend',
-      `<p>Use a separate team password. Scan history stays in this browser even after sign-out. Share individual cases from Investigate.</p>
-      <details id="enrollment"><summary>Register with invitation</summary><p>Enter the invitation from your workspace owner.</p><input type="password" id="invite" aria-label="Invitation code" autocomplete="off" placeholder="Invitation code"><button class="ghost" id="enroll">Set up authenticator</button></details>
-      <div id="setup" hidden><p>Scan this private QR code in your authenticator app. Complete registration within five minutes. Do not share this QR code or key.</p><img width="240" height="240" style="max-width:100%;height:auto" alt="Private authenticator setup QR" id="authQR"><details><summary>Use manual setup key</summary><output id="manualKey"></output></details><button id="cancelSetup" class="ghost">Back to sign in</button></div>
+      `<p>First visit? Create your PhishShield account before signing in. Your Render and GitHub logins are separate.</p>
+      <details id="enrollment" style="width:100%"><summary style="cursor:pointer;color:var(--text);font-weight:700">Create account with invitation</summary>
+      <p>Step 1 of 2 · Enter your private invitation code. You will need an authenticator app.</p>
+      <input type="password" id="invite" aria-label="Invitation code" autocomplete="off" placeholder="Invitation code">
+      <button class="primary-btn" style="margin-top:12px" id="enroll">Set up authenticator</button>
+      <output role="alert" id="inviteFeedback"></output></details>
+      <div id="setup" hidden><p>Step 2 of 2 · Scan this private QR code in your authenticator app. Complete registration within five minutes. Do not share this QR code or key.</p><img width="240" height="240" style="max-width:100%;height:auto" alt="Private authenticator setup QR" id="authQR"><details><summary>Use manual setup key</summary><output id="manualKey"></output></details><button id="cancelSetup" class="ghost">Back to sign in</button></div>
+      <div id="loginPanel" style="width:100%"><p id="loginHint">Already registered? Sign in with your PhishShield credentials.</p>
       <form id="login"><label>Username<input name="name" autocomplete="username" pattern="[a-z0-9_\\-]{3,32}" required></label>
       <label>Password · 12–128 characters<input type="password" name="password" autocomplete="current-password" required minlength="12" maxlength="128"></label>
       <label>Authenticator code<input name="code" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}"></label>
-      <button class="primary-btn">Sign in</button><output id="loginFeedback" role="status" aria-live="polite"></output></form>
+      <button class="primary-btn">Sign in</button><output id="loginFeedback" role="status" aria-live="polite"></output></form></div>
 `,
     );
     let register = false;
-    bind('enroll', 'click', 'teamMsg', async () => {
-      const { secret, qr } = await api('enroll', { invite: byId('invite').value });
+    const enrollment = byId('enrollment');
+    const syncPanel = () => {
+      byId('loginPanel').hidden = enrollment.open && !register;
+    };
+    enrollment.ontoggle = syncPanel;
+    if (location.hash === '#register') enrollment.open = true;
+    syncPanel();
+    bind('enroll', 'click', 'inviteFeedback', async (button) => {
+      const invite = byId('invite').value.trim();
+      if (!invite) throw Error('Enter your invitation code first.');
+      button.disabled = true;
+      byId('inviteFeedback').textContent = 'Preparing your QR code…';
+      let response;
+      try {
+        response = await api('enroll', { invite });
+      } finally {
+        button.disabled = false;
+      }
+      const { secret, qr } = response;
       byId('invite').value = '';
+      byId('inviteFeedback').textContent = '';
       byId('teamMsg').textContent = '';
+      byId('login').reset();
+      byId('loginFeedback').textContent = '';
+      byId('loginHint').textContent =
+        'Choose a new username (3–32 lowercase letters, numbers, underscores or hyphens) and password. Enter the six digits from the QR code you just scanned, then select Create account.';
       byId('authQR').src = qr;
       byId('manualKey').textContent = secret;
       byId('enrollment').hidden = true;
       byId('setup').hidden = false;
       const setup = byId('setup');
       const timer = setTimeout(() => {
-        if (setup.isConnected) startTeam();
+        if (!setup.isConnected) return;
+        register = false;
+        setup.hidden = true;
+        byId('authQR').removeAttribute('src');
+        byId('manualKey').textContent = '';
+        byId('login').reset();
+        enrollment.hidden = false;
+        enrollment.open = true;
+        syncPanel();
+        byId('inviteFeedback').textContent =
+          'Setup expired. Enter the invitation again and scan the new QR code.';
+        byId('loginHint').textContent = 'Already registered? Sign in with your PhishShield credentials.';
+        byId('login').querySelector('button').textContent = 'Sign in';
+        byId('login').elements.password.autocomplete = 'current-password';
+        enrollment.scrollIntoView({ block: 'center' });
       }, 300000);
-      byId('cancelSetup').onclick = () => {clearTimeout(timer);startTeam();};
+      byId('cancelSetup').onclick = () => {
+        clearTimeout(timer);
+        history.replaceState(null, '', '#team');
+        startTeam();
+      };
       register = true;
+      syncPanel();
+      setup.scrollIntoView({ block: 'start' });
       byId('login').querySelector('button').textContent = 'Create account';
       byId('login').elements.password.autocomplete = 'new-password';
     });
@@ -387,7 +437,10 @@ async function startTeam(afterLogin = false) {
         byId('identity').focus({ preventScroll: true });
         showToast(register ? 'Account created. You are signed in.' : 'Signed in successfully.', 'success');
       } catch (err) {
-        feedback.textContent = err.message + (err.status === 400 ? ' Use the next six-digit code from your authenticator.' : '');
+        feedback.textContent =
+          err.status === 400 && !register
+            ? 'Sign-in failed. New here? Choose Create account with invitation above. Otherwise check your username, password and a fresh authenticator code.'
+            : err.message;
         e.target.elements.code.value = '';
         feedback.scrollIntoView({ block: 'nearest' });
       } finally {
@@ -411,8 +464,18 @@ async function startTeam(afterLogin = false) {
     history.replaceState(null, '', location.pathname + '#team');
     location.reload();
   });
+  let known = null;
+  const refreshButton = byId('refreshTeam');
+  const watch = setInterval(() => {
+    if (!refreshButton.isConnected) clearInterval(watch);
+    else if (!document.hidden) refreshButton.click();
+  }, 30000);
   bind('refreshTeam', 'click', 'teamMsg', async () => {
     const rows = await api('cases');
+    if (!refreshButton.isConnected) return;
+    if (known && rows.some((r) => !known.has(r._id)))
+      showToast('New shared case in Team workspace', 'info');
+    known = new Set(rows.map((r) => r._id));
     byId('shared').innerHTML =
       rows
         .map(
@@ -469,5 +532,126 @@ document.addEventListener('click', async (e) => {
     out.textContent = err.message;
   } finally {
     e.target.disabled = false;
+  }
+});
+
+// The classifier is a second opinion. Keep the inspectable rule score intact.
+function modelSignal(value) {
+  if (typeof PHI_MODEL === 'undefined') return 'Unavailable';
+  const u = new URL(value);
+  const h = u.hostname.replace(/^www\./, ''),
+    path = u.pathname;
+  const words = /login|verify|account|signin|password|secure|wallet|billing/i;
+  const x = [
+    Math.log1p(h.length),
+    Math.min(6, h.split('.').length - 1),
+    Math.min(5, h.split('-').length - 1),
+    Math.min(8, h.replace(/\D/g, '').length),
+    h.includes('xn--'),
+    words.test(h),
+    path.includes('..'),
+    path.includes('@'),
+    words.test(path),
+    Math.min(6, path.split('%').length - 1),
+    /^[\d.]+$/.test(h),
+    /\.(com|org|net|edu|gov)$/.test(h),
+    Math.min(4, (h.match(/[0-9][a-z]|[a-z][0-9]/g) || []).length),
+    /\.(blogspot|pages|github|weebly|webflow|wixsite|wordpress|firebaseapp|workers)\./.test(h),
+  ];
+  const logit = x.reduce(
+    (a, v, i) => a + v * (i === 8 ? Math.min(0.8, PHI_MODEL.weights[i]) : PHI_MODEL.weights[i]),
+    PHI_MODEL.bias,
+  );
+  return logit >= 0 ? 'Phishing-like pattern' : 'No strong ML signal';
+}
+function reportFacts(s) {
+  const intel = s.intel,
+    unknown = intel ? 'Unavailable' : 'Not checked';
+  return {
+    'Brand impersonation': s.indicators.some((i) => i.id === 'brandAction')
+      ? 'Possible match'
+      : 'No rule match',
+    'ML assessment': s.ml || 'Not evaluated',
+    'Domain age': intel?.days != null ? intel.days + ' days · ' + intel.root : unknown,
+    'TLS certificate': intel?.tls
+      ? intel.tls.status + (intel.tls.expires ? ' · ' + intel.tls.expires : '')
+      : unknown,
+    'Phishing feed': intel?.match == null ? unknown : intel.match ? 'Exact match' : 'No exact match',
+    Recommendation:
+      intel?.match || s.riskLevel === 'High'
+        ? 'Avoid opening this link. Verify through the official site.'
+        : s.riskLevel === 'Medium' ||
+            (intel?.tls && intel.tls.status !== 'Valid') ||
+            s.ml === 'Phishing-like pattern'
+          ? 'Verify the destination before sharing information.'
+          : 'Low risk does not guarantee safety.',
+  };
+}
+function evidence(s) {
+  const data = reportFacts(s);
+  const rows = Object.entries(data)
+    .map(([k, v]) => `<div><dt>${k}</dt><dd>${escapeHtml(v)}</dd></div>`)
+    .join('');
+  const live = document.querySelector('meta[name="team-server"]');
+  const action = live
+    ? `<button class="ghost" data-inspect="${escapeHtml(s.id)}">Check domain, TLS &amp; feed</button>
+    <small>Sends the hostname and a URL fingerprint to PhishShield. Checks the registry and a TLS connection on port 443. Only use for public domains.</small>`
+    : '<a class="ghost" href="https://phishshield-team.onrender.com/" rel="noreferrer">Open full scanner for online checks</a>';
+  return `<div class="evidence" data-evidence="${escapeHtml(s.id)}"><dl>${rows}</dl>
+    ${s.intel ? '<small>Checked ' + escapeHtml(formatDateTime(s.intel.at)) + ' · Phishing.Database active list · A missing match does not prove safety.</small>' : ''}
+    ${action}<output aria-live="polite"></output></div>`;
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-inspect]');
+  if (!b) return;
+  const id = b.dataset.inspect,
+    out = b.parentElement.querySelector('output');
+  const scan = state.scans.find((s) => s.id === id);
+  if (!scan) {
+    out.textContent = 'Scan again to continue.';
+    return;
+  }
+  const u = new URL(scan.scannedURL);
+  if (u.port || u.username || u.password) {
+    out.textContent = 'Use a public domain with no credentials or custom port.';
+    return;
+  }
+  b.disabled = true;
+  out.textContent = 'Checking registry, certificate and feed…';
+  try {
+    u.hash = '';
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(u.href));
+    const hash = Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, '0')).join('');
+    const intel = await api('inspect', { host: u.hostname, hash });
+    const scans = loadScans(),
+      record = scans.find((s) => s.id === id);
+    if (!record) return;
+    record.intel = intel;
+    if (intel.match) {
+      record.riskLevel = 'High';
+      record.riskScore = 100;
+      record.review = 'Open';
+      if (!record.indicators.some((i) => i.id === 'feed'))
+        record.indicators.push({
+          id: 'feed',
+          label: 'Exact phishing feed match',
+          weight: 100,
+          icon: 'shield-alert',
+          detail: 'The active feed matched the normalized URL. Score capped at 100.',
+        });
+      showToast('Phishing feed match. Avoid this link.', 'error');
+    }
+    if (persistScans(scans) === false) return;
+    renderAll();
+    document.querySelectorAll('[data-evidence]').forEach((panel) => {
+      if (panel.dataset.evidence !== id) return;
+      const parent = panel.closest('#overviewScanResult,#scannerPageResult,#qrResult');
+      if (parent) renderScanOutcome(parent, record, { detailed: parent.id !== 'overviewScanResult' });
+      else if (panel.closest('#modalContent')) openScanModal(id);
+    });
+  } catch (err) {
+    out.textContent = err.message;
+  } finally {
+    b.disabled = false;
   }
 });

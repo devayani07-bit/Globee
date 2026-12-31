@@ -777,3 +777,18 @@ output:empty{display:none}
 }
 @media print{*{animation:none!important;transition:none!important}#page-reports{opacity:1!important}}
 @media(max-width:700px){.analytics-grid{grid-template-columns:minmax(0,1fr)}.panel{min-width:0}.chart-14 .chart-column span{white-space:normal;text-align:center}.top-indicators{overflow-wrap:anywhere}.analytics-panel{overflow:hidden}}
+.evidence{margin:14px 0;display:grid;gap:8px;min-width:0}
+.evidence dl{margin:0;padding:4px 12px;border-radius:12px;border:1px solid var(--border-soft);background:var(--bg-sunken)}
+.evidence dl div{display:grid;grid-template-columns:minmax(100px,36%) 1fr;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);font-size:12px;line-height:1.5}
+.evidence dl div:last-child{border:none}
+.evidence dt,.evidence small{color:var(--text-dim);line-height:1.55}
+.evidence dd{margin:0;color:var(--text);font-weight:600;overflow-wrap:anywhere}
+.evidence small{font-size:11px}
+.evidence .ghost{justify-self:start;text-decoration:none}
+.evidence button:disabled{opacity:.6}
+#teamShortcut{text-decoration:none}
+.scanned{position:relative}
+.scanned::before,.evidence:has(button:disabled)::before{content:'';display:block;background:var(--accent-grad);height:3px;border-radius:6px;transform-origin:left;animation:fillScore .55s ease-out}
+.evidence:has(button:disabled)::before{animation:fillScore 1.2s alternate infinite}
+.scan-details-modal{background:color-mix(in srgb,var(--bg-card) 89%,transparent);backdrop-filter:blur(20px);border-color:var(--border-soft)}
+@media(max-width:540px){.evidence dl div{grid-template-columns:1fr;gap:3px}.evidence dt{font-size:11px}}
