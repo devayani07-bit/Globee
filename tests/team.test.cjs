@@ -43,9 +43,13 @@ test(
       assert.equal(r.status, expected, path);
       return r.json().catch(() => null);
     };
+    assert.equal((await request('health')).database, 'connected');
     await request('me', null, 401);
     await request('enroll', { invite: 'wrong' }, 403);
-    const { secret } = await request('enroll', { invite: env.INVITE_CODE });
+    const { secret, qr } = await request('enroll', { invite: env.INVITE_CODE });
+    const image = require('pngjs').PNG.sync.read(Buffer.from(qr.split(',')[1], 'base64'));
+    const decoded = require('jsqr')(new Uint8ClampedArray(image.data), image.width, image.height);
+    assert.equal(new URL(decoded.data).searchParams.get('secret'), secret);
     const otp = new TOTP({ secret: Secret.fromBase32(secret) });
     const name = 'tester' + random().slice(0, 10),
       password = random();

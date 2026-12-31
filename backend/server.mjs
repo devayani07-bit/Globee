@@ -1,3 +1,4 @@
+import QRCode from 'qrcode';
 import express from 'express';
 import session from 'express-session';
 import MongoStore, { createWebCryptoAdapter } from 'connect-mongo';
@@ -124,12 +125,22 @@ function counter(secret, code) {
   });
   return delta === null ? null : Math.floor(timestamp / 30000) + delta;
 }
+app.get('/api/health', async (_req, res) => {
+  try {
+    await db.command({ ping: 1 }, { timeoutMS: 4000 });
+    res.json({ status: 'ready', database: 'connected' });
+  } catch {
+    res.status(503).json({ status: 'unavailable' });
+  }
+});
 const authLimit = limit(12, 15 * 60000);
-app.post('/api/enroll', authLimit, (req, res) => {
+app.post('/api/enroll', authLimit, async (req, res) => {
   if (req.body?.invite !== INVITE_CODE) return fail(res, 'Invitation required.', 403);
   const secret = new Secret({ size: 20 }).base32;
   req.session.pending = { secret, expires: Date.now() + 300000 };
-  res.json({ secret });
+  const totp = new TOTP({ issuer: 'PhishShield', label: 'Team', secret: Secret.fromBase32(secret) });
+  const qr = await QRCode.toDataURL(totp.toString(), { width: 240, margin: 4 });
+  res.json({ secret, qr });
 });
 app.post('/api/login', authLimit, async (req, res) => {
   const { name, password, code, register } = req.body || {};

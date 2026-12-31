@@ -285,7 +285,16 @@ document.addEventListener('DOMContentLoaded', () => {
     renderAll();
     openScanModal(s.id);
   });
-  if (document.querySelector('meta[name="team-server"]')) startTeam();
+  if (document.querySelector('meta[name="team-server"]')) {
+    const openTeam = () => {
+      showPage('cases');
+      byId('team').scrollIntoView({block:'start'});
+      closeMobileSidebar();
+    };
+    byId('teamShortcut').href = '#team';
+    byId('teamShortcut').onclick = openTeam;
+    startTeam().then(() => { if (location.hash === '#team') openTeam(); });
+  }
 });
 
 // Same-origin team mode is enabled only by the Node server.
@@ -307,25 +316,34 @@ async function startTeam() {
   } catch {
     account = null;
   }
+  byId('teamShortcut').querySelector('span').textContent = account ? 'Team workspace' : 'Team sign-in';
   team.innerHTML = '<h3>Team workspace</h3><output id="teamMsg"></output>';
   if (!account) {
     team.insertAdjacentHTML(
       'beforeend',
       `<p>Use a separate team password. Scan history stays in this browser even after sign-out. Share individual cases from Investigate.</p>
+      <details id="enrollment"><summary>Register with invitation</summary><p>Enter the invitation from your workspace owner.</p><input type="password" id="invite" aria-label="Invitation code" autocomplete="off" placeholder="Invitation code"><button class="ghost" id="enroll">Set up authenticator</button></details>
+      <div id="setup" hidden><p>Scan this private QR code in your authenticator app. Complete registration within five minutes. Do not share this QR code or key.</p><img width="240" height="240" style="max-width:100%;height:auto" alt="Private authenticator setup QR" id="authQR"><details><summary>Use manual setup key</summary><output id="manualKey"></output></details><button id="cancelSetup" class="ghost">Back to sign in</button></div>
       <form id="login"><label>Username<input name="name" autocomplete="username" pattern="[a-z0-9_\\-]{3,32}" required></label>
       <label>Password · 12–128 characters<input type="password" name="password" autocomplete="current-password" required minlength="12" maxlength="128"></label>
       <label>Authenticator code<input name="code" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}"></label>
       <button class="primary-btn">Sign in</button></form>
-      <details><summary>Register with invitation</summary><input type="password" id="invite" aria-label="Invitation code" placeholder="Invitation code"><button class="ghost" id="enroll">Set up authenticator</button></details>`,
+`,
     );
     let register = false;
     bind('enroll', 'click', 'teamMsg', async () => {
-      const { secret } = await api('enroll', { invite: byId('invite').value });
+      const { secret, qr } = await api('enroll', { invite: byId('invite').value });
       byId('invite').value = '';
-      byId('teamMsg').textContent =
-        'In your authenticator, add this private time-based setup key: ' +
-        secret +
-        '. Enter the new code within five minutes. Never share this key.';
+      byId('teamMsg').textContent = '';
+      byId('authQR').src = qr;
+      byId('manualKey').textContent = secret;
+      byId('enrollment').hidden = true;
+      byId('setup').hidden = false;
+      const setup = byId('setup');
+      const timer = setTimeout(() => {
+        if (setup.isConnected) startTeam();
+      }, 300000);
+      byId('cancelSetup').onclick = () => {clearTimeout(timer);startTeam();};
       register = true;
       byId('login').querySelector('button').textContent = 'Create account';
       byId('login').elements.password.autocomplete = 'new-password';
