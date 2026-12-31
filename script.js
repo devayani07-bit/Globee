@@ -26,7 +26,8 @@ function persistScans(scans) {
   try {
     localStorage.setItem(STORAGE_KEYS.scans, JSON.stringify(scans));
   } catch (err) {
-    console.error('Could not save scan history:', err);
+    showToast('Storage full. Export history before clearing space.', 'error');
+    return false;
   }
 }
 
@@ -148,6 +149,10 @@ function analyzeURL(rawInput) {
   const trimmed = (rawInput || '').trim();
   if (!trimmed) return { error: 'Please enter a URL to analyze.' };
 
+  if (trimmed.length > 4096 || /[\s\\]/.test(trimmed) ||
+      (/^[a-z][\w+.-]*:/i.test(trimmed) && !/^https?:\/\//i.test(trimmed) && !/^[\w.-]+:\d+(?:[/?#]|$)/.test(trimmed))) {
+    return { error: 'Enter a valid HTTP or HTTPS address (up to 4096 characters).' };
+  }
   let normalized = trimmed;
   if (!/^https?:\/\//i.test(normalized)) normalized = 'https://' + normalized;
 
@@ -163,6 +168,7 @@ function analyzeURL(rawInput) {
   }
 
   const hostname = parsed.hostname;
+  if (!hostname.includes('.') && !hostname.startsWith('[')) return { error: 'Use a full domain name or IP address.' };
   const ctx = { parsed, hostname, rawUrl: normalized };
 
   const matched = INDICATOR_DEFS.filter((def) => {
@@ -272,7 +278,7 @@ function renderStats(containerId, scans) {
   const cards = [
     { title: 'Total URLs Scanned', value: total, icon: 'globe', color: 'purple', delta: computeDelta(scans, () => true) },
     { title: 'Threats Detected', value: high, icon: 'shield-alert', color: 'pink', delta: computeDelta(scans, (s) => s.riskLevel === 'High') },
-    { title: 'Safe URLs', value: low, icon: 'shield-check', color: 'green', delta: computeDelta(scans, (s) => s.riskLevel === 'Low') },
+    { title: 'Low-risk URLs', value: low, icon: 'shield-check', color: 'green', delta: computeDelta(scans, (s) => s.riskLevel === 'Low') },
     { title: 'Suspicious URLs', value: medium, icon: 'activity', color: 'orange', delta: computeDelta(scans, (s) => s.riskLevel === 'Medium') }
   ];
 
@@ -353,10 +359,10 @@ function tableRowsHtml(scans, { withViewButton }) {
         <div class="domain-cell">
           <div class="domain-icon"><i data-lucide="globe"></i></div>
           ${escapeHtml(scan.scannedURL)}
-          ${withViewButton ? `<button type="button" class="view-details-button" data-view-scan="${scan.id}"><i data-lucide="eye"></i>View Details</button>` : ''}
+          ${withViewButton ? `<button type="button" class="view-details-button" data-view-scan="${escapeHtml(scan.id)}"><i data-lucide="eye"></i>View Details</button>` : ''}
         </div>
       </td>
-      <td><span class="type-label">URL Scan</span></td>
+      <td><span class="type-label">${escapeHtml(scan.source || 'URL')} Scan</span></td>
       <td><span class="risk-label ${(scan.riskLevel || 'low').toLowerCase()}">${scan.riskLevel}</span></td>
       <td class="time-cell">${formatDateTime(scan.createdAt)}</td>
     </tr>`).join('');
@@ -458,6 +464,7 @@ function renderScanOutcome(container, outcome, { detailed }) {
       <div class="scan-result-body">
         <strong>Risk Level: ${outcome.riskLevel}</strong>
         <p>Risk Score: ${outcome.riskScore}/100 · ${outcome.indicators.length} security indicator${outcome.indicators.length === 1 ? '' : 's'} detected for ${escapeHtml(outcome.hostname)}</p>
+        ${scanActions(outcome)}
         ${detailed ? `
           <div class="result-detail">
             <div class="risk-score-section">
@@ -501,6 +508,7 @@ function openScanModal(scanId) {
       <p>This URL has been classified as <strong>${scan.riskLevel} Risk</strong>.</p>
       <p>Total indicators: ${scan.indicators ? scan.indicators.length : 0}</p>
       ${indicatorReasonHtml(scan)}
+      ${scanActions(scan, true)}
     </div>`;
 
   document.getElementById('modalOverlay').classList.add('visible');
@@ -528,6 +536,7 @@ function buildSummaryReportText(scans) {
   lines.push('PHISHSHIELD — SECURITY SUMMARY REPORT');
   lines.push('Generated: ' + new Date().toLocaleString());
   lines.push('');
+  lines.push('Period: ' + document.querySelector('#period option:checked').textContent);
   lines.push('SUMMARY');
   lines.push(`  Total scans: ${total}`);
   lines.push(`  Low risk:    ${low}${total ? ' (' + ((low / total) * 100).toFixed(0) + '%)' : ''}`);
@@ -551,7 +560,7 @@ function buildSummaryReportText(scans) {
     });
   }
   lines.push('');
-  lines.push('Generated locally by PhishShield — no data ever leaves this browser.');
+  lines.push('Local heuristic analysis. Low risk does not guarantee safety.');
 
   return lines.join('\n');
 }
@@ -559,7 +568,7 @@ function buildSummaryReportText(scans) {
 function renderReportPreview() {
   const el = document.getElementById('reportPreview');
   if (!el) return;
-  el.textContent = buildSummaryReportText(state.scans);
+  el.textContent = buildSummaryReportText(reportRows());
 }
 
 function downloadBlob(content, filename, mime) {
@@ -572,9 +581,9 @@ function downloadBlob(content, filename, mime) {
   URL.revokeObjectURL(url);
 }
 
-function exportCSV() {
+function exportCSV(all = false) {
   const headers = ['Scanned URL', 'Risk Score', 'Risk Level', 'Indicators', 'Scan Date'];
-  const rows = state.scans.map((s) => [
+  const rows = (all === true ? state.scans : reportRows()).map((s) => [
     s.scannedURL,
     s.riskScore,
     s.riskLevel,
@@ -589,7 +598,7 @@ function exportCSV() {
 }
 
 function exportSummaryReport() {
-  downloadBlob(buildSummaryReportText(state.scans), 'PhishShield-Summary-Report.txt', 'text/plain;charset=utf-8;');
+  downloadBlob(buildSummaryReportText(reportRows()), 'PhishShield-Summary-Report.txt', 'text/plain;charset=utf-8;');
   showToast('Summary report downloaded', 'success');
 }
 
@@ -637,6 +646,7 @@ function renderAll() {
   renderHistoryTable();
   renderTopIndicators(state.scans);
   renderReportPreview();
+  refreshWorkspace();
 
   const countEl = document.getElementById('storedScanCount');
   if (countEl) countEl.textContent = state.scans.length;
@@ -645,7 +655,7 @@ function renderAll() {
 /* -------------------------------- NAVIGATION -------------------------------- */
 
 const PAGE_LABELS = {
-  overview: 'Overview',
+  lab: 'Scan Tools', cases: 'Investigations', overview: 'Overview',
   scanner: 'URL Scanner',
   intel: 'Threat Intelligence',
   history: 'Scan History',
@@ -711,11 +721,12 @@ function wireScannerForm(formEl, inputEl, resultEl, detailed) {
 
 function runScan(rawValue, resultEl, detailed, inputEl) {
   const outcome = analyzeURL(rawValue);
+  if (!outcome.error) outcome.source = inputEl?.id === 'qrFile' ? 'QR' : 'URL';
   renderScanOutcome(resultEl, outcome, { detailed });
 
   if (outcome.error) return;
 
-  addScan(outcome);
+  if (persistScans([outcome, ...loadScans()]) === false) return;
   renderAll();
   if (inputEl) inputEl.value = '';
   showToast(`Scan complete — classified as ${outcome.riskLevel} risk`, outcome.riskLevel === 'High' ? 'error' : 'success');
@@ -744,11 +755,6 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('themeSwitch').addEventListener('change', (e) => setTheme(e.target.checked ? 'light' : 'dark'));
 
   // Security tip bell
-  document.getElementById('tipButton').addEventListener('click', () => {
-    const tip = SECURITY_TIPS[Math.floor(Math.random() * SECURITY_TIPS.length)];
-    showToast(tip, 'info');
-  });
-
   // Scanner forms
   wireScannerForm(
     document.getElementById('overviewScanForm'),
@@ -783,7 +789,7 @@ document.addEventListener('DOMContentLoaded', () => {
     historySearchInput.value = '';
     renderHistoryTable();
   });
-  document.getElementById('exportCsvBtn').addEventListener('click', exportCSV);
+  document.getElementById('exportCsvBtn').addEventListener('click', () => exportCSV(true));
   document.getElementById('reportsCsvBtn').addEventListener('click', exportCSV);
   document.getElementById('generateReportBtn').addEventListener('click', exportSummaryReport);
 
@@ -824,6 +830,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const confirmed = window.confirm('This will permanently delete all locally stored scan history. Continue?');
     if (!confirmed) return;
     clearAllScans();
+    for (const id of ['overviewScanResult','scannerPageResult','qrResult','batchOut','mailOut','dayInfo']) document.getElementById(id).replaceChildren();
+    closeScanModal();
     renderAll();
     showToast('Scan history cleared', 'success');
   });
@@ -835,3 +843,4 @@ document.addEventListener('DOMContentLoaded', () => {
   renderAll();
   refreshIcons();
 });
+

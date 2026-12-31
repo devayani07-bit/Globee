@@ -1,0 +1,71 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { JSDOM } = require('jsdom');
+const fs = require('node:fs');
+function app() {
+  const dom = new JSDOM(fs.readFileSync('index.html', 'utf8'), {
+    runScripts: 'outside-only',
+    url: 'https://site.example/',
+  });
+  const w = dom.window;
+  w.eval(
+    ['script.js', 'workspace.js'].map((f) => fs.readFileSync(f, 'utf8')).join('\n') +
+      '\nObject.assign(window,{analyzeURL,reviewEmail,trainModel,prediction,importURLs,reportRows});',
+  );
+  w.document.dispatchEvent(new w.Event('DOMContentLoaded'));
+  return w;
+}
+const sample = 'http://paypal-login-verify-account.example/urgent-password-reset';
+test('risk rules and input validation', () => {
+  const w = app();
+  for (const [url, score] of [
+    [sample, 70],
+    ['https://github.com', 0],
+    ['https://paypal.com/login', 0],
+    ['https://github.example/login', 25],
+    ['http://account-verify.example', 30],
+  ])
+    assert.equal(w.analyzeURL(url).riskScore, score);
+  for (const value of ['', 'xyz', 'ftp://example.com', 'javascript:alert(1)', 'bad domain'])
+    assert.ok(w.analyzeURL(value).error);
+  w.close();
+});
+test('CSV, email and review states', () => {
+  const w = app(),
+    el = (id) => w.document.getElementById(id);
+  assert.equal(w.importURLs('label,url\r\nx,"https://example.com/a,b"'), 'https://example.com/a,b');
+  assert.match(
+    w.reviewEmail('From: a@example.org\nReply-To: b@example.com\nUrgent ' + sample),
+    /differ.*urgency[\s\S]*High/,
+  );
+  el('bulk').value = [sample, 'https://github.com', 'oops', sample].join('\n');
+  el('batchGo').click();
+  assert.match(el('batchOut').textContent, /2 saved · 1 high · 1 invalid/);
+  assert.equal(el('caseCount').textContent, '1');
+  el('timeline').querySelector('button').click();
+  w.document.querySelector('[data-decision="False positive"]').click();
+  assert.equal(el('caseCount').textContent, '0');
+  assert.equal(w.reportRows().length, 2);
+  w.close();
+});
+test('local classifier learns distinct synthetic labels', () => {
+  const w = app();
+  const csv =
+    'url,label\n' +
+    Array.from(
+      { length: 10 },
+      (_, i) => 'https://demo' + i + '.example,benign\nhttp://login-' + i + '.example,phishing',
+    ).join('\n');
+  const model = w.trainModel(csv);
+  assert.equal(w.prediction(w.analyzeURL('http://login-extra.example'), model), 'phishing-like');
+  assert.equal(w.prediction(w.analyzeURL('https://docs.example'), model), 'benign-like');
+  w.close();
+});
+test('QR image roundtrip and safe text handling', async () => {
+  const w = app();
+  const png = await require('qrcode').toBuffer(sample);
+  const pixels = require('pngjs').PNG.sync.read(png);
+  const qr = require('jsqr')(new Uint8ClampedArray(pixels.data), pixels.width, pixels.height);
+  assert.equal(w.analyzeURL(qr.data).riskScore, 70);
+  w.close();
+});

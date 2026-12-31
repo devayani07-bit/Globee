@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PhishShield — Security Intelligence Dashboard</title>
-  <meta name="description" content="PhishShield analyzes URLs for phishing red flags entirely in your browser — no backend, no data leaves your device." />
+  <meta name="description" content="PhishShield analyzes URLs for phishing red flags entirely in your browser with optional team investigations." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9B%A1%EF%B8%8F%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=20" />
 </head>
 <body>
 
@@ -32,7 +32,7 @@
         <div class="workspace-icon"><i data-lucide="shield-check"></i></div>
         <div>
           <h4>Security Workspace</h4>
-          <p>Runs 100% in your browser</p>
+          <p>Browser scanning</p>
         </div>
       </div>
 
@@ -40,6 +40,8 @@
       <nav class="navigation" id="mainNav">
         <button class="nav-item active" data-page="overview"><i data-lucide="layout-dashboard"></i><span>Overview</span></button>
         <button class="nav-item" data-page="scanner"><i data-lucide="scan-search"></i><span>URL Scanner</span></button>
+        <button class="nav-item" data-page="lab"><i data-lucide="layers"></i><span>Scan Tools</span></button>
+        <button class="nav-item" data-page="cases"><i data-lucide="inbox"></i><span>Investigations</span><span id="caseCount" class="nav-badge">0</span></button>
         <button class="nav-item" data-page="intel"><i data-lucide="shield-alert"></i><span>Threat Intelligence</span><span class="nav-badge">12</span></button>
         <button class="nav-item" data-page="history"><i data-lucide="history"></i><span>Scan History</span></button>
         <button class="nav-item" data-page="analytics"><i data-lucide="bar-chart-3"></i><span>Analytics</span></button>
@@ -61,7 +63,7 @@
           <div class="avatar">D</div>
           <div class="profile-info">
             <h4>Devayani</h4>
-            <p>Administrator</p>
+            <p>Personal workspace</p>
           </div>
           <button class="icon-btn-ghost" id="profileSettingsBtn" aria-label="Open settings"><i data-lucide="settings"></i></button>
         </div>
@@ -80,7 +82,7 @@
 
         <div class="topbar-right">
           <div class="system-status"><span class="status-dot"></span>Local engine active</div>
-          <button class="notification-button" id="tipButton" aria-label="Quick security tip"><i data-lucide="bell"></i><span></span></button>
+          <button class="notification-button" id="tipButton" aria-label="Open alerts" data-goto="cases"><i data-lucide="bell"></i><span></span></button>
           <button class="notification-button" id="themeToggleBtn" aria-label="Toggle theme"><i data-lucide="moon"></i></button>
           <div class="top-avatar">D</div>
         </div>
@@ -115,10 +117,10 @@
               <button type="submit"><i data-lucide="scan-search"></i>Analyze URL</button>
             </form>
 
-            <div id="overviewScanResult"></div>
+            <div aria-live="polite" id="overviewScanResult"></div>
 
             <div class="scanner-footer">
-              <span><i data-lucide="lock-keyhole"></i>Your submitted URL is never opened or sent anywhere.</span>
+              <span><i data-lucide="lock-keyhole"></i>Local scan · links are never opened.</span>
               <span>Heuristic analysis · runs locally</span>
             </div>
           </section>
@@ -195,15 +197,15 @@
 
             <div class="sample-row">
               <span>Try a sample:</span>
-              <button type="button" class="sample-chip safe" data-sample="https://github.com"><i data-lucide="zap"></i>Safe example</button>
-              <button type="button" class="sample-chip medium" data-sample="http://paypal-account-verify.xyz"><i data-lucide="zap"></i>Suspicious example</button>
-              <button type="button" class="sample-chip high" data-sample="http://secure-bank-login-verify-account.tk"><i data-lucide="zap"></i>High-risk example</button>
+              <button type="button" class="sample-chip safe" data-sample="https://github.com"><i data-lucide="zap"></i>Low-risk example</button>
+              <button type="button" class="sample-chip medium" data-sample="http://account-verify.example"><i data-lucide="zap"></i>Suspicious example</button>
+              <button type="button" class="sample-chip high" data-sample="http://paypal-login-verify-account.example/urgent-password-reset"><i data-lucide="zap"></i>High-risk example</button>
             </div>
 
-            <div id="scannerPageResult"></div>
+            <div aria-live="polite" id="scannerPageResult"></div>
 
             <div class="scanner-footer">
-              <span><i data-lucide="lock-keyhole"></i>Your submitted URL is never opened or sent anywhere.</span>
+              <span><i data-lucide="lock-keyhole"></i>Local scan · links are never opened.</span>
               <span>Heuristic analysis · not a guarantee of safety</span>
             </div>
           </section>
@@ -211,7 +213,29 @@
         </section>
 
         <!-- ===================== THREAT INTELLIGENCE ===================== -->
-        <section class="page" id="page-intel">
+        
+<section class="page" id="page-lab">
+  <div class="welcome-section"><div><p class="eyebrow">LOCAL ANALYSIS</p><h1>Scan Tools</h1><p class="welcome-description">Check files and messages without visiting their links.</p></div></div>
+  <div class="toolgrid">
+    <article class="panel pro"><h3>Bulk URL scan</h3><p>Paste up to 200 links, one per line, or import a CSV with a URL column. Valid results enter local history.</p>
+    <input id="csvFile" type="file" accept=".csv,.txt" aria-label="Import URL list">
+    <textarea id="bulk" rows="5" placeholder="https://example.com" aria-label="URLs"></textarea>
+    <button id="batchGo" class="primary-btn">Scan list</button><output id="batchOut"></output></article>
+    <article class="panel pro"><h3>QR image</h3><p>Choose a PNG or JPEG up to 5 MB. Only web links are analyzed. The image stays in your browser.</p>
+    <input id="qrFile" type="file" accept="image/png,image/jpeg" aria-label="QR image"><output id="qrOut"></output><div id="qrResult"></div></article>
+    <article class="panel pro"><h3>Email review</h3><p>Paste plain text, including From and Reply-To if available. Links are checked locally without saving the message.</p>
+    <textarea id="mail" rows="6" placeholder="Paste message…" aria-label="Email content" maxlength="50000"></textarea>
+    <button class="primary-btn" id="mailGo">Review message</button><output id="mailOut"></output></article>
+    <article class="panel pro"><h3>Experimental ML model</h3><p>Train a local classifier with a verified CSV containing url,label. Use phishing or benign labels, at least 10 distinct hosts per class. Only model counts stay on this device. Predictions appear separately from rule scores.</p>
+    <input id="train" type="file" accept=".csv" aria-label="Training CSV"><output id="modelStatus"></output><button id="forget" class="ghost">Remove model</button></article>
+  </div>
+</section>
+<section class="page" id="page-cases">
+  <div class="welcome-section"><div><p class="eyebrow">NOTIFICATION CENTRE</p><h1>Investigations</h1><p class="welcome-description">Review flagged scans and record your decision on this device.</p></div></div>
+  <div class="panel pro"><div class="flexrow"><h3>Incident timeline</h3><select id="caseFilter" aria-label="Filter cases"><option>Open</option><option>High</option><option>Medium</option><option>Resolved</option><option>False positive</option><option>All</option></select></div><div id="timeline"></div></div>
+  <div id="team" class="panel pro"><h3>Team workspace</h3><p>Local mode · Sign-in, shared cases and external domain checks require the team server. No credentials are collected here.</p></div>
+</section>
+<section class="page" id="page-intel">
 
           <section class="welcome-section">
             <div>
@@ -284,9 +308,9 @@
           <section class="analytics-grid">
             <div class="panel analytics-panel">
               <div class="panel-heading">
-                <div><h3>Scan Volume</h3><p>Last 14 days</p></div>
+                <div><h3>Scan Volume</h3><p>Last 14 days · Select a bar to inspect</p></div>
               </div>
-              <div class="chart chart-14" id="analyticsWeeklyChart"></div>
+              <div class="chart chart-14" id="analyticsWeeklyChart"></div><output id="dayInfo"></output>
             </div>
 
             <div class="panel distribution-panel">
@@ -322,6 +346,7 @@
             </div>
           </section>
 
+          <section class="panel pro"><div class="flexrow"><label>Report period <select id="period"><option value="0">All history</option><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select></label><button id="printReport" class="ghost">Print / Save PDF</button></div><p>Applies to all three exports. Reports can contain private URLs.</p></section>
           <section class="analytics-grid reports-grid">
             <div class="panel report-action-card">
               <div class="scanner-icon"><i data-lucide="file-text"></i></div>
@@ -333,14 +358,14 @@
             <div class="panel report-action-card">
               <div class="scanner-icon"><i data-lucide="table"></i></div>
               <h3>Raw Scan Log</h3>
-              <p>Every scan you've run, one row per URL, with risk score, level and timestamp — opens in Excel, Sheets or Numbers.</p>
+              <p>All scans in the selected period, one row per URL, with risk score, level and timestamp — opens in Excel, Sheets or Numbers.</p>
               <button class="primary-btn" id="reportsCsvBtn"><i data-lucide="download"></i>Download CSV</button>
             </div>
           </section>
 
           <section class="panel">
             <div class="panel-heading">
-              <div><h3>Report Preview</h3><p>What the summary report will contain right now</p></div>
+              <div><h3>Report Preview</h3><p>Selected period</p></div>
             </div>
             <pre class="report-preview" id="reportPreview"></pre>
           </section>
@@ -354,7 +379,7 @@
             <div>
               <p class="eyebrow">YOUR WORKSPACE</p>
               <h1>Settings</h1>
-              <p class="welcome-description">Everything here is stored only in this browser's local storage.</p>
+              <p class="welcome-description">Preferences and scan history are local to this browser.</p>
             </div>
           </section>
 
@@ -395,7 +420,7 @@
 
             <div class="panel settings-card">
               <h3><i data-lucide="shield"></i>Privacy</h3>
-              <p class="settings-desc">PhishShield has no backend. Every URL you analyze is parsed and scored on your own device using <code>window.location</code>-style URL parsing — nothing is ever uploaded, logged remotely, or shared. Your scan history lives only in this browser's local storage until you clear it.</p>
+              <p class="settings-desc">URL checks run in this browser. History can contain private links. Clear it on shared devices. Team mode only sends data when you request a domain check or share a case. Reports may contain full URLs.</p>
             </div>
 
           </section>
@@ -425,7 +450,10 @@
 
   <div class="toast-container" id="toastContainer"></div>
 
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <script src="script.js?v=12"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+  <script src="script.js?v=20"></script>
+  <script src="workspace.js?v=20"></script>
 </body>
 </html>
+
