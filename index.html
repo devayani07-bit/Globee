@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PhishShield — Security Intelligence Dashboard</title>
+  <meta name="description" content="PhishShield analyzes URLs for phishing red flags entirely in your browser — no backend, no data leaves your device." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9B%A1%EF%B8%8F%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+  <div class="app-layout">
+
+    <!-- ============ SIDEBAR ============ -->
+    <aside class="sidebar" id="sidebar">
+
+      <div class="brand">
+        <div class="brand-icon"><i data-lucide="shield-check"></i></div>
+        <div class="brand-name">
+          <h2>Phish<span>Shield</span></h2>
+          <p>SECURITY INTELLIGENCE</p>
+        </div>
+        <button class="mobile-close" id="mobileCloseBtn" aria-label="Close menu"><i data-lucide="x"></i></button>
+      </div>
+
+      <div class="workspace">
+        <div class="workspace-icon"><i data-lucide="shield-check"></i></div>
+        <div>
+          <h4>Security Workspace</h4>
+          <p>Runs 100% in your browser</p>
+        </div>
+      </div>
+
+      <p class="nav-heading">MAIN MENU</p>
+      <nav class="navigation" id="mainNav">
+        <button class="nav-item active" data-page="overview"><i data-lucide="layout-dashboard"></i><span>Overview</span></button>
+        <button class="nav-item" data-page="scanner"><i data-lucide="scan-search"></i><span>URL Scanner</span></button>
+        <button class="nav-item" data-page="intel"><i data-lucide="shield-alert"></i><span>Threat Intelligence</span><span class="nav-badge">11</span></button>
+        <button class="nav-item" data-page="history"><i data-lucide="history"></i><span>Scan History</span></button>
+        <button class="nav-item" data-page="analytics"><i data-lucide="bar-chart-3"></i><span>Analytics</span></button>
+        <button class="nav-item" data-page="reports"><i data-lucide="file-text"></i><span>Reports</span></button>
+      </nav>
+
+      <p class="nav-heading tools-heading">PREFERENCES</p>
+      <button class="nav-item" data-page="settings"><i data-lucide="settings"></i><span>Settings</span></button>
+
+      <div class="sidebar-bottom">
+        <div class="upgrade-card">
+          <div class="upgrade-icon"><i data-lucide="lock-keyhole"></i></div>
+          <h4>Stay Protected</h4>
+          <p>Learn the exact signals this scanner looks for.</p>
+          <button type="button" data-goto="intel">Explore security <i data-lucide="arrow-up-right"></i></button>
+        </div>
+
+        <div class="profile">
+          <div class="avatar">D</div>
+          <div class="profile-info">
+            <h4>Devayani</h4>
+            <p>Administrator</p>
+          </div>
+          <button class="icon-btn-ghost" id="profileSettingsBtn" aria-label="Open settings"><i data-lucide="settings"></i></button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ============ MAIN CONTENT ============ -->
+    <main class="main-content">
+
+      <header class="topbar">
+        <button class="mobile-menu" id="mobileMenuBtn" aria-label="Open menu"><i data-lucide="menu"></i></button>
+
+        <div class="breadcrumb">
+          <span>Workspace</span><span>/</span><strong id="breadcrumbLabel">Overview</strong>
+        </div>
+
+        <div class="topbar-right">
+          <div class="system-status"><span class="status-dot"></span>Local engine active</div>
+          <button class="notification-button" id="tipButton" aria-label="Quick security tip"><i data-lucide="bell"></i><span></span></button>
+          <button class="notification-button" id="themeToggleBtn" aria-label="Toggle theme"><i data-lucide="moon"></i></button>
+          <div class="top-avatar">D</div>
+        </div>
+      </header>
+
+      <div class="dashboard-container">
+
+        <!-- ===================== OVERVIEW ===================== -->
+        <section class="page active" id="page-overview">
+
+          <section class="welcome-section">
+            <div>
+              <p class="eyebrow">SECURITY OVERVIEW</p>
+              <h1>Welcome back, <span>Devayani</span></h1>
+              <p class="welcome-description">Monitor threats, analyze suspicious URLs and keep your digital environment secure — all computed on-device.</p>
+            </div>
+            <button class="date-button" data-goto="analytics"><i data-lucide="activity"></i>Live Overview<i data-lucide="chevron-down"></i></button>
+          </section>
+
+          <section class="scanner-card">
+            <div class="scanner-heading">
+              <div class="scanner-icon"><i data-lucide="scan-search"></i></div>
+              <div>
+                <h3>Intelligent URL Scanner</h3>
+                <p>Analyze a website address for potential phishing indicators.</p>
+              </div>
+            </div>
+
+            <form class="scanner-form" id="overviewScanForm">
+              <i data-lucide="search"></i>
+              <input type="text" id="overviewUrlInput" placeholder="Enter a website URL (e.g. https://example.com)" autocomplete="off" />
+              <button type="submit"><i data-lucide="scan-search"></i>Analyze URL</button>
+            </form>
+
+            <div id="overviewScanResult"></div>
+
+            <div class="scanner-footer">
+              <span><i data-lucide="lock-keyhole"></i>Your submitted URL is never opened or sent anywhere.</span>
+              <span>Heuristic analysis · runs locally</span>
+            </div>
+          </section>
+
+          <section class="stats-grid" id="statsGrid"></section>
+
+          <section class="analytics-grid">
+            <div class="panel analytics-panel">
+              <div class="panel-heading">
+                <div><h3>Threat Analytics</h3><p>Scans per day, last 7 days</p></div>
+                <button data-goto="analytics">View details <i data-lucide="arrow-up-right"></i></button>
+              </div>
+              <div class="chart-summary">
+                <div><h2 id="overviewChartTotal">0</h2><p>Scans this week</p></div>
+                <span class="chart-period">Last 7 days</span>
+              </div>
+              <div class="chart" id="overviewWeeklyChart"></div>
+            </div>
+
+            <div class="panel distribution-panel">
+              <div class="panel-heading">
+                <div><h3>Threat Distribution</h3><p>By risk level, all scans</p></div>
+                <button aria-label="Threat information" data-goto="intel"><i data-lucide="external-link"></i></button>
+              </div>
+              <div class="distribution-visual">
+                <div class="donut" id="overviewDonut">
+                  <div class="donut-inner"><h2 id="overviewDonutTotal">0</h2><span>Total scans</span></div>
+                </div>
+              </div>
+              <div class="legend" id="overviewLegend"></div>
+            </div>
+          </section>
+
+          <section class="panel activity-panel">
+            <div class="panel-heading">
+              <div><h3>Recent Scan Activity</h3><p>Latest URL analysis records</p></div>
+              <button data-goto="history">View all <i data-lucide="arrow-up-right"></i></button>
+            </div>
+            <div class="table-wrapper">
+              <table>
+                <thead><tr><th>WEBSITE / DOMAIN</th><th>SCAN TYPE</th><th>RISK LEVEL</th><th>TIME</th></tr></thead>
+                <tbody id="recentActivityBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+        </section>
+
+        <!-- ===================== URL SCANNER ===================== -->
+        <section class="page" id="page-scanner">
+
+          <section class="welcome-section">
+            <div>
+              <p class="eyebrow">SCAN A WEBSITE</p>
+              <h1>URL Scanner</h1>
+              <p class="welcome-description">Paste any address below for a full, explained risk breakdown — or try a ready-made example.</p>
+            </div>
+          </section>
+
+          <section class="scanner-card">
+            <div class="scanner-heading">
+              <div class="scanner-icon"><i data-lucide="scan-search"></i></div>
+              <div>
+                <h3>Full URL Analysis</h3>
+                <p>Checks 11 independent phishing signals and explains every match.</p>
+              </div>
+            </div>
+
+            <form class="scanner-form" id="scannerPageForm">
+              <i data-lucide="search"></i>
+              <input type="text" id="scannerPageUrlInput" placeholder="Enter a website URL (e.g. https://example.com)" autocomplete="off" />
+              <button type="submit"><i data-lucide="scan-search"></i>Analyze URL</button>
+            </form>
+
+            <div class="sample-row">
+              <span>Try a sample:</span>
+              <button type="button" class="sample-chip safe" data-sample="https://github.com"><i data-lucide="zap"></i>Safe example</button>
+              <button type="button" class="sample-chip medium" data-sample="http://paypal-account-verify.xyz"><i data-lucide="zap"></i>Suspicious example</button>
+              <button type="button" class="sample-chip high" data-sample="http://secure-bank-login-verify-account.tk"><i data-lucide="zap"></i>High-risk example</button>
+            </div>
+
+            <div id="scannerPageResult"></div>
+
+            <div class="scanner-footer">
+              <span><i data-lucide="lock-keyhole"></i>Your submitted URL is never opened or sent anywhere.</span>
+              <span>Heuristic analysis · not a guarantee of safety</span>
+            </div>
+          </section>
+
+        </section>
+
+        <!-- ===================== THREAT INTELLIGENCE ===================== -->
+        <section class="page" id="page-intel">
+
+          <section class="welcome-section">
+            <div>
+              <p class="eyebrow">KNOW THE SIGNALS</p>
+              <h1>Threat Intelligence</h1>
+              <p class="welcome-description">Every signal the scanner checks, what it means, and how much it weighs toward the risk score.</p>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading">
+              <div><h3>Detection Signals</h3><p>11 heuristics combine into a single risk score, capped at 100</p></div>
+            </div>
+            <div class="indicator-grid" id="indicatorGrid"></div>
+          </section>
+
+          <section class="panel tips-panel">
+            <div class="panel-heading">
+              <div><h3>General Phishing Red Flags</h3><p>Signals no scanner can see — things to notice yourself</p></div>
+            </div>
+            <ul class="tips-list">
+              <li><i data-lucide="alarm-clock"></i><div><strong>Urgency and pressure.</strong><p>"Act now or your account will be suspended" is designed to stop you from thinking it through.</p></div></li>
+              <li><i data-lucide="user-x"></i><div><strong>Generic greetings.</strong><p>"Dear Customer" instead of your name can mean the sender doesn't actually know who you are.</p></div></li>
+              <li><i data-lucide="paperclip"></i><div><strong>Unexpected attachments.</strong><p>Especially .exe, .zip, or macro-enabled Office files you weren't expecting.</p></div></li>
+              <li><i data-lucide="mail-warning"></i><div><strong>Mismatched sender address.</strong><p>A display name like "Amazon Support" from a totally unrelated email domain.</p></div></li>
+              <li><i data-lucide="gift"></i><div><strong>Too good to be true.</strong><p>Unexpected prizes, refunds, or deals almost always exist to get you to click.</p></div></li>
+              <li><i data-lucide="key-round"></i><div><strong>Requests for credentials.</strong><p>Legitimate services rarely ask you to "confirm your password" by clicking a link in an email.</p></div></li>
+            </ul>
+          </section>
+
+        </section>
+
+        <!-- ===================== SCAN HISTORY ===================== -->
+        <section class="page" id="page-history">
+
+          <section class="panel activity-panel">
+            <div class="panel-heading">
+              <div>
+                <h3>Complete Scan History</h3>
+                <div class="history-controls">
+                  <input type="text" placeholder="Search scanned URLs..." id="historySearchInput" class="history-search" />
+                  <button type="button" class="clear-search-button" id="clearSearchBtn">Clear Search</button>
+                  <button type="button" class="clear-search-button" id="exportCsvBtn"><i data-lucide="download"></i>Download CSV</button>
+                </div>
+              </div>
+            </div>
+            <div class="table-wrapper">
+              <table>
+                <thead><tr><th>WEBSITE / DOMAIN</th><th>SCAN TYPE</th><th>RISK LEVEL</th><th>TIME</th></tr></thead>
+                <tbody id="historyTableBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+        </section>
+
+        <!-- ===================== ANALYTICS ===================== -->
+        <section class="page" id="page-analytics">
+
+          <section class="welcome-section">
+            <div>
+              <p class="eyebrow">DATA, NOT GUESSWORK</p>
+              <h1>Analytics</h1>
+              <p class="welcome-description">Every number below is computed live from the scans stored in this browser.</p>
+            </div>
+          </section>
+
+          <section class="stats-grid" id="analyticsStatsGrid"></section>
+
+          <section class="analytics-grid">
+            <div class="panel analytics-panel">
+              <div class="panel-heading">
+                <div><h3>Scan Volume</h3><p>Last 14 days</p></div>
+              </div>
+              <div class="chart chart-14" id="analyticsWeeklyChart"></div>
+            </div>
+
+            <div class="panel distribution-panel">
+              <div class="panel-heading">
+                <div><h3>Risk Distribution</h3><p>All scans on record</p></div>
+              </div>
+              <div class="distribution-visual">
+                <div class="donut" id="analyticsDonut">
+                  <div class="donut-inner"><h2 id="analyticsDonutTotal">0</h2><span>Total scans</span></div>
+                </div>
+              </div>
+              <div class="legend" id="analyticsLegend"></div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading">
+              <div><h3>Most Frequent Indicators</h3><p>Which signals fire most often across your scans</p></div>
+            </div>
+            <div class="top-indicators" id="topIndicatorsList"></div>
+          </section>
+
+        </section>
+
+        <!-- ===================== REPORTS ===================== -->
+        <section class="page" id="page-reports">
+
+          <section class="welcome-section">
+            <div>
+              <p class="eyebrow">EXPORT YOUR DATA</p>
+              <h1>Reports</h1>
+              <p class="welcome-description">Generate a shareable summary, or export the raw scan log.</p>
+            </div>
+          </section>
+
+          <section class="analytics-grid reports-grid">
+            <div class="panel report-action-card">
+              <div class="scanner-icon"><i data-lucide="file-text"></i></div>
+              <h3>Summary Report</h3>
+              <p>A plain-text report with totals, risk breakdown and top indicators — ready to attach to an assignment or share with a team.</p>
+              <button class="primary-btn" id="generateReportBtn"><i data-lucide="file-down"></i>Download Summary (.txt)</button>
+            </div>
+
+            <div class="panel report-action-card">
+              <div class="scanner-icon"><i data-lucide="table"></i></div>
+              <h3>Raw Scan Log</h3>
+              <p>Every scan you've run, one row per URL, with risk score, level and timestamp — opens in Excel, Sheets or Numbers.</p>
+              <button class="primary-btn" id="reportsCsvBtn"><i data-lucide="download"></i>Download CSV</button>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading">
+              <div><h3>Report Preview</h3><p>What the summary report will contain right now</p></div>
+            </div>
+            <pre class="report-preview" id="reportPreview"></pre>
+          </section>
+
+        </section>
+
+        <!-- ===================== SETTINGS ===================== -->
+        <section class="page" id="page-settings">
+
+          <section class="welcome-section">
+            <div>
+              <p class="eyebrow">YOUR WORKSPACE</p>
+              <h1>Settings</h1>
+              <p class="welcome-description">Everything here is stored only in this browser's local storage.</p>
+            </div>
+          </section>
+
+          <section class="settings-grid">
+
+            <div class="panel settings-card">
+              <h3><i data-lucide="sun-moon"></i>Appearance</h3>
+              <p class="settings-desc">Switch between dark and light workspace themes.</p>
+              <div class="theme-switch-row">
+                <span>Dark</span>
+                <label class="switch">
+                  <input type="checkbox" id="themeSwitch" />
+                  <span class="slider"></span>
+                </label>
+                <span>Light</span>
+              </div>
+            </div>
+
+            <div class="panel settings-card">
+              <h3><i data-lucide="sliders-horizontal"></i>Detection Sensitivity</h3>
+              <p class="settings-desc">Risk-score cutoffs used when a <em>new</em> scan is classified. Existing history is unaffected.</p>
+              <div class="threshold-row">
+                <label for="mediumThreshold">Medium risk at score ≥</label>
+                <input type="number" id="mediumThreshold" min="1" max="99" />
+              </div>
+              <div class="threshold-row">
+                <label for="highThreshold">High risk at score ≥</label>
+                <input type="number" id="highThreshold" min="2" max="100" />
+              </div>
+              <button class="primary-btn" id="saveThresholdsBtn"><i data-lucide="check"></i>Save thresholds</button>
+            </div>
+
+            <div class="panel settings-card">
+              <h3><i data-lucide="database"></i>Data Management</h3>
+              <p class="settings-desc"><span id="storedScanCount">0</span> scan(s) stored locally in this browser.</p>
+              <button class="danger-btn" id="clearHistoryBtn"><i data-lucide="trash-2"></i>Clear all scan history</button>
+            </div>
+
+            <div class="panel settings-card">
+              <h3><i data-lucide="shield"></i>Privacy</h3>
+              <p class="settings-desc">PhishShield has no backend. Every URL you analyze is parsed and scored on your own device using <code>window.location</code>-style URL parsing — nothing is ever uploaded, logged remotely, or shared. Your scan history lives only in this browser's local storage until you clear it.</p>
+            </div>
+
+          </section>
+
+        </section>
+
+      </div>
+
+      <footer class="dashboard-footer">
+        <span>© 2026 PhishShield Security Intelligence</span>
+        <span><i data-lucide="shield-check"></i>Built for a safer digital world</span>
+      </footer>
+
+    </main>
+  </div>
+
+  <!-- ============ SCAN DETAILS MODAL ============ -->
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="scan-details-modal" id="scanDetailsModal">
+      <div class="modal-header">
+        <h3>Scan Details</h3>
+        <button class="modal-close" id="modalCloseBtn" aria-label="Close"><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-content" id="modalContent"></div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="script.js"></script>
+</body>
+</html>
