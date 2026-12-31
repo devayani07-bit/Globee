@@ -68,6 +68,22 @@ function saveTheme(theme) {
 
 const INDICATOR_DEFS = [
   {
+    id: 'brandAction', label: 'Possible brand impersonation', weight: 25, icon: 'shield-alert',
+    detail: 'A PayPal, Microsoft or GitHub name appears outside its primary .com domain alongside a login, verification or password request. Check the destination independently. Legitimate alternate domains may also match.',
+    test: ({ hostname, parsed }) => {
+      const host = hostname.toLowerCase().replace(/\.$/, '');
+      const tokens = host.split(/[.-]/);
+      const mismatch = ['paypal', 'microsoft', 'github'].some((brand) => {
+        const primary = brand + '.com';
+        return tokens.includes(brand) && host !== primary && !host.endsWith('.' + primary);
+      });
+      if (!mismatch) return false;
+      let path = parsed.pathname;
+      try { path = decodeURIComponent(path); } catch { /* Keep malformed escapes as text. */ }
+      return /(?:^|[^a-z0-9])(?:login|sign[-_]?in|verify|password|reset|verification|otp)(?:$|[^a-z0-9])/i.test(host + ' ' + path);
+    }
+  },
+  {
     id: 'https', label: 'HTTPS not enabled', weight: 15, icon: 'lock',
     detail: 'The connection is not encrypted, so any data submitted could be intercepted in transit.',
     test: (ctx) => ctx.parsed.protocol !== 'https:'
