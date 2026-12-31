@@ -122,17 +122,29 @@ function scanActions(s, detail = false) {
 }
 function refreshWorkspace() {
   const filter = byId('caseFilter').value;
-  const flagged = state.scans.filter((s) => s.riskLevel !== 'Low' || s.review);
+  const flagged = state.scans.filter((s) => s.riskLevel !== 'Low' || s.review || s.starred || s.note);
   const open = flagged.filter((s) => !s.review || s.review === 'Open').length;
   byId('caseCount').textContent = open;
   byId('tipButton').classList.toggle('quiet', !open);
-  const rows = flagged.filter((s) => ['All', s.riskLevel, s.review || 'Open'].includes(filter));
+  const q = byId('caseQuery').value.trim().toLowerCase();
+  const rows = flagged.filter(
+    (s) =>
+      (filter === 'Starred' ? s.starred : ['All', s.riskLevel, s.review || 'Open'].includes(filter)) &&
+      [s.hostname, s.note].some((v) => v?.toLowerCase().includes(q)),
+  );
+  const order = byId('caseOrder').value;
+  rows.sort(
+    order === 'Priority first'
+      ? priority
+      : (a, b) => (order === 'Newest first' ? -1 : 1) * (Date.parse(a.createdAt) - Date.parse(b.createdAt)),
+  );
+  updateBrief(flagged, open);
   byId('timeline').innerHTML = rows.length
     ? rows
         .map(
           (s) => `<button class="incident" data-view-scan="${escapeHtml(s.id)}">
     <span class="risk-label ${s.riskLevel.toLowerCase()}">${s.riskLevel} · ${s.riskScore}</span>
-    <span>${escapeHtml(s.hostname)}<small>${formatDateTime(s.createdAt)} · ${(s.indicators || []).length} signals</small></span>
+    <span>${s.starred ? '★ ' : ''}${escapeHtml(s.hostname)}<small>${formatDateTime(s.createdAt)} · ${(s.indicators || []).length} signals</small></span>
     <span>${escapeHtml(s.review || 'Open')} ›</span></button>`,
         )
         .join('')
@@ -310,7 +322,7 @@ async function api(path, body, method = body ? 'POST' : 'GET') {
 }
 function reflectSession() {
   const name = account?.name || 'Guest';
-  document.querySelector('#page-overview h1 span').textContent = name;
+
   document.querySelector('.profile-info h4').textContent = name;
   document.querySelector('.profile-info p').textContent = account
     ? 'Team · ' + account.role
@@ -654,4 +666,173 @@ document.addEventListener('click', async (e) => {
   } finally {
     b.disabled = false;
   }
+});
+
+// Local investigation desk. No notes or source URLs are sent to the team API.
+function priority(a, b) {
+  return (
+    Number(!!b.starred) - Number(!!a.starred) ||
+    b.riskScore - a.riskScore ||
+    Date.parse(b.createdAt) - Date.parse(a.createdAt)
+  );
+}
+function updateBrief(flagged, open) {
+  const todo = flagged.filter((s) => !s.review || s.review === 'Open').sort(priority);
+  const high = todo.filter((s) => s.riskLevel === 'High').length;
+  const domains = new Set(todo.map((s) => s.hostname)).size;
+  byId('dailyBrief').textContent = open
+    ? open +
+      ' open ' +
+      (open === 1 ? 'case' : 'cases') +
+      ' · ' +
+      high +
+      ' high risk · ' +
+      domains + (domains === 1 ? ' domain' : ' domains')
+    : 'No open cases. Check a link or review previous scans.';
+  byId('priorityRows').innerHTML = todo.length
+    ? todo
+        .slice(0, 4)
+        .map(
+          (s) => `<button class="queueRow" data-view-scan="${escapeHtml(s.id)}">
+    <span class="signal ${s.riskLevel.toLowerCase()}">${s.riskScore}</span><span>${s.starred ? '★ ' : ''}${escapeHtml(s.hostname)}<small>${s.source === 'Sample' ? 'Sample · ' : ''}${escapeHtml(s.indicators?.[0]?.label || 'Manual review')}</small></span><span>${s.riskLevel} risk</span><span>Review →</span></button>`,
+        )
+        .join('')
+    : '<div class="clearQueue"><span>✓</span><div><strong>Queue clear</strong><p>Flagged links and starred scans will appear here.</p></div><button id="runExample">Scan a sample →</button></div>';
+  byId('overviewAnalytics').hidden = !state.scans.length;
+  byId('briefExport').disabled = !todo.length;
+}
+function caseEditor(s) {
+  const prior = state.scans
+    .filter((v) => v.hostname === s.hostname && v.createdAt < s.createdAt)
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0];
+  const delta = prior ? s.riskScore - prior.riskScore : 0;
+  const fresh = (s.indicators || []).filter((i) => !prior?.indicators?.some((j) => i.id === j.id));
+  return `<section class="caseEditor"><strong>Domain history</strong><p>${prior ? escapeHtml(formatDateTime(prior.createdAt)) + ' · Previous score ' + prior.riskScore + '/100 · Change ' + (delta > 0 ? '+' : '') + delta : 'First scan of this domain on this device.'}</p>
+  ${prior && fresh.length ? '<p>New signals · ' + fresh.map((i) => escapeHtml(i.label)).join(', ') + '</p>' : ''}
+  <label for="caseNote">Analyst note · local only</label><textarea id="caseNote" rows="3" maxlength="1000" placeholder="Record what you checked and what to do next.">${escapeHtml(s.note || '')}</textarea>
+  <div class="flexrow"><label><input type="checkbox" id="caseStar" ${s.starred ? 'checked' : ''}> Star for priority</label><button class="ghost" data-save-case="${escapeHtml(s.id)}">Save review</button></div>
+  <output id="savedReview"></output></section>`;
+}
+function redactedBrief(scans) {
+  const rows = scans
+    .filter(
+      (s) =>
+        (s.riskLevel !== 'Low' || s.starred || s.note || s.review) && (!s.review || s.review === 'Open'),
+    )
+    .sort(priority);
+  return [
+    'PHISHSHIELD  /  OPEN CASES',
+    new Date().toLocaleString(),
+    rows.length + ' open · URLs, identities and analyst notes excluded',
+    '',
+    ...rows.map((s, i) =>
+      [
+        'Case ' +
+          (i + 1) +
+          (s.starred ? ' · Starred' : '') +
+          ' · ' +
+          s.riskLevel +
+          ' · ' +
+          s.riskScore +
+          '/100',
+        (s.indicators || []).map((v) => v.label).join(', ') || 'Manual review',
+        reportFacts(s).Recommendation,
+        '',
+      ].join('\n'),
+    ),
+  ].join('\n');
+}
+document.addEventListener('DOMContentLoaded', () => {
+  byId('caseQuery').oninput = refreshWorkspace;
+  byId('caseOrder').onchange = refreshWorkspace;
+  byId('briefExport').onclick = () =>
+    downloadBlob(redactedBrief(state.scans), 'PhishShield-Open-Cases.txt', 'text/plain;charset=utf-8');
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.id === 'trySample' || b.id === 'runExample') {
+      runScan(
+        document.querySelector('.sample-chip.high').dataset.sample,
+        byId('overviewScanResult'),
+        true,
+        null,
+        'Sample',
+      );
+      byId('overviewScanResult').scrollIntoView({ block: 'nearest' });
+    }
+    if (b.dataset.tool) {
+      showPage('lab');
+      const field = byId(b.dataset.tool);
+      field.focus();
+      field.scrollIntoView({ block: 'center' });
+    }
+    if (b.dataset.saveCase) {
+      const scans = loadScans(),
+        s = scans.find((v) => v.id === b.dataset.saveCase);
+      if (!s) return;
+      s.note = byId('caseNote').value.trim();
+      s.starred = byId('caseStar').checked;
+      s.events = [
+        { at: new Date().toISOString(), action: 'Review saved locally' },
+        ...(s.events || []),
+      ].slice(0, 50);
+      if (persistScans(scans) === false) return;
+      renderAll();
+      byId('savedReview').textContent = 'Saved on this device.';
+    }
+  });
+  const dialog = byId('commands'),
+    field = byId('findInput'),
+    matches = byId('matches');
+  const search = () => {
+    const q = field.value.trim().toLowerCase();
+    const pages = Object.entries(PAGE_LABELS).filter(([, label]) => label.toLowerCase().includes(q));
+    const scans = state.scans.filter((s) => s.hostname?.toLowerCase().includes(q)).slice(0, 6);
+    matches.innerHTML =
+      pages
+        .map(([id, label]) => `<button data-destination="${id}">${label}<small>Page ↗</small></button>`)
+        .join('') +
+        scans
+          .map(
+            (s) =>
+              `<button data-hit="${escapeHtml(s.id)}">${escapeHtml(s.hostname)}<small>${s.riskLevel} · ${s.riskScore}/100</small></button>`,
+          )
+          .join('') || '<p>No matching pages or domains</p>';
+  };
+  byId('findCommand').onclick = () => {
+    field.value = '';
+    search();
+    dialog.showModal();
+    field.focus();
+  };
+  field.oninput = search;
+  byId('closeFind').onclick = () => dialog.close();
+  matches.onclick = (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    dialog.close();
+    if (b.dataset.hit) openScanModal(b.dataset.hit);
+    else showPage(b.dataset.destination);
+  };
+  document.addEventListener('keydown', (e) => {
+    if (
+      (e.ctrlKey || e.metaKey) &&
+      e.key.toLowerCase() === 'k' &&
+      !byId('modalOverlay').classList.contains('visible')
+    ) {
+      e.preventDefault();
+      if (!dialog.open) byId('findCommand').click();
+    }
+    if (!dialog.open) return;
+    const buttons = [...matches.querySelectorAll('button')],
+      i = buttons.indexOf(document.activeElement);
+    if (e.key === 'Enter' && document.activeElement === field) {
+      e.preventDefault();
+      buttons[0]?.click();
+    }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      (buttons[i + (e.key === 'ArrowDown' ? 1 : -1)] || field).focus();
+    }
+  });
 });

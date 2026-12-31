@@ -10,7 +10,7 @@ function app() {
   const w = dom.window;
   w.eval(
     ['model.js', 'script.js', 'workspace.js'].map((f) => fs.readFileSync(f, 'utf8')).join('\n') +
-      '\nObject.assign(window,{analyzeURL,reviewEmail,trainModel,prediction,importURLs,reportRows});',
+      '\nObject.assign(window,{analyzeURL,reviewEmail,trainModel,prediction,importURLs,reportRows,redactedBrief});',
   );
   w.document.dispatchEvent(new w.Event('DOMContentLoaded'));
   return w;
@@ -80,5 +80,25 @@ test('bundled model and online check boundaries', async () => {
     assert.equal(validHost(host), false);
   for (const ip of ['127.0.0.1', '192.168.1.2', '169.254.169.254', '10.1.1.1', '::1'])
     assert.equal(publicAddress(ip), false);
+  w.close();
+});
+test('sample preserves drafts, reviews persist and brief omits sensitive fields', () => {
+  const w = app(),
+    d = w.document;
+  w.HTMLElement.prototype.scrollIntoView = () => {};
+  const draft = d.getElementById('overviewUrlInput');
+  draft.value = 'example.org';
+  d.getElementById('trySample').click();
+  assert.equal(draft.value, 'example.org');
+  d.querySelector('.queueRow').click();
+  d.getElementById('caseNote').value = 'confidential text';
+  d.getElementById('caseStar').checked = true;
+  d.querySelector('[data-save-case]').click();
+  const rows = w.reportRows();
+  assert.equal(rows[0].note, 'confidential text');
+  assert.equal(rows[0].source, 'Sample');
+  const summary = w.redactedBrief(rows);
+  assert.match(summary, /Starred.*High/);
+  assert.doesNotMatch(summary, /confidential|paypal-login|urgent-password-reset/i);
   w.close();
 });

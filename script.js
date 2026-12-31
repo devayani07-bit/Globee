@@ -279,10 +279,10 @@ function renderStats(containerId, scans) {
   const medium = scans.filter((s) => s.riskLevel === 'Medium').length;
 
   const cards = [
-    { title: 'Total URLs Scanned', value: total, icon: 'globe', color: 'purple', delta: computeDelta(scans, () => true) },
-    { title: 'Threats Detected', value: high, icon: 'shield-alert', color: 'pink', delta: computeDelta(scans, (s) => s.riskLevel === 'High') },
-    { title: 'Low-risk URLs', value: low, icon: 'shield-check', color: 'green', delta: computeDelta(scans, (s) => s.riskLevel === 'Low') },
-    { title: 'Suspicious URLs', value: medium, icon: 'activity', color: 'orange', delta: computeDelta(scans, (s) => s.riskLevel === 'Medium') }
+    { title: 'Total scans', value: total, icon: 'globe', color: 'purple', delta: computeDelta(scans, () => true) },
+    { title: 'High risk', value: high, icon: 'shield-alert', color: 'pink', delta: computeDelta(scans, (s) => s.riskLevel === 'High') },
+    { title: 'Low risk', value: low, icon: 'shield-check', color: 'green', delta: computeDelta(scans, (s) => s.riskLevel === 'Low') },
+    { title: 'Medium risk', value: medium, icon: 'activity', color: 'orange', delta: computeDelta(scans, (s) => s.riskLevel === 'Medium') }
   ];
 
   el.innerHTML = cards.map((c) => {
@@ -296,7 +296,7 @@ function renderStats(containerId, scans) {
         </div>
         <p class="stat-title">${c.title}</p>
         <h2>${c.value}</h2>
-        <p class="stat-caption">vs. previous 7 days</p>
+        <p class="stat-caption">7-day change</p>
       </div>`;
   }).join('');
 
@@ -499,6 +499,7 @@ function openScanModal(scanId) {
     <p><strong>Risk Level:</strong><span class="risk-level-badge ${levelClass}">${scan.riskLevel}</span></p>
     <p><strong>Scan Date:</strong><span>${formatDateTime(scan.createdAt)}</span></p>
 
+    ${caseEditor(scan)}
     <div class="modal-indicators">
       <strong>Security Indicators:</strong>
       ${scan.indicators && scan.indicators.length > 0
@@ -515,6 +516,7 @@ function openScanModal(scanId) {
     </div>`;
 
   document.getElementById('modalOverlay').classList.add('visible');
+  document.getElementById('modalContent').scrollTop=0;
   refreshIcons();
 }
 
@@ -680,6 +682,7 @@ function showPage(pageId) {
   document.getElementById('breadcrumbLabel').textContent = PAGE_LABELS[pageId] || pageId;
   closeMobileSidebar();
 
+  window.scrollTo?.(0,0);
   if (pageId === 'history') renderHistoryTable();
   if (pageId === 'reports') renderReportPreview();
 }
@@ -723,14 +726,14 @@ function wireScannerForm(formEl, inputEl, resultEl, detailed) {
   });
 }
 
-function runScan(rawValue, resultEl, detailed, inputEl) {
+function runScan(rawValue, resultEl, detailed, inputEl, source) {
   const outcome = analyzeURL(rawValue);
   if(!outcome.error) {
     resultEl.classList.remove('scanned');
     void resultEl.offsetWidth;
     resultEl.classList.add('scanned');
   }
-  if (!outcome.error) outcome.source = inputEl?.id === 'qrFile' ? 'QR' : 'URL';
+  if (!outcome.error) outcome.source = source || (inputEl?.id === 'qrFile' ? 'QR' : 'URL');
   renderScanOutcome(resultEl, outcome, { detailed });
 
   if (outcome.error) return;
@@ -781,9 +784,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Sample chips
   document.querySelectorAll('.sample-chip').forEach((chip) => {
     chip.addEventListener('click', () => {
-      const input = document.getElementById('scannerPageUrlInput');
-      input.value = chip.dataset.sample;
-      runScan(chip.dataset.sample, document.getElementById('scannerPageResult'), true, input);
+      runScan(chip.dataset.sample, document.getElementById('scannerPageResult'), true, null, 'Sample');
     });
   });
 

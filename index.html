@@ -8,7 +8,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9B%A1%EF%B8%8F%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=24" />
+  <link rel="stylesheet" href="style.css?v=30" />
 </head>
 <body>
 
@@ -31,12 +31,12 @@
       <div class="workspace">
         <div class="workspace-icon"><i data-lucide="shield-check"></i></div>
         <div>
-          <h4>Security Workspace</h4>
-          <p>Browser scanning</p>
+          <h4>PhishShield Labs</h4>
+          <p>Security operations</p>
         </div>
       </div>
 
-      <p class="nav-heading">MAIN MENU</p>
+      <p class="nav-heading">WORKSPACE</p>
       <nav class="navigation" id="mainNav">
         <button class="nav-item active" data-page="overview"><i data-lucide="layout-dashboard"></i><span>Overview</span></button>
         <button class="nav-item" data-page="scanner"><i data-lucide="scan-search"></i><span>URL Scanner</span></button>
@@ -48,7 +48,7 @@
         <button class="nav-item" data-page="reports"><i data-lucide="file-text"></i><span>Reports</span></button>
       </nav>
 
-      <p class="nav-heading tools-heading">PREFERENCES</p>
+      <p class="nav-heading tools-heading">ACCOUNT</p>
       <a class="nav-item" id="teamShortcut" href="https://phishshield-team.onrender.com/#team" rel="noopener noreferrer"><i data-lucide="users"></i><span>Team sign-in</span></a>
       <button class="nav-item" data-page="settings"><i data-lucide="settings"></i><span>Settings</span></button>
 
@@ -61,9 +61,9 @@
         </div>
 
         <div class="profile">
-          <div class="avatar">D</div>
+          <div class="avatar">G</div>
           <div class="profile-info">
-            <h4>Devayani</h4>
+            <h4>Guest</h4>
             <p>Personal workspace</p>
           </div>
           <button class="icon-btn-ghost" id="profileSettingsBtn" aria-label="Open settings"><i data-lucide="settings"></i></button>
@@ -82,10 +82,11 @@
         </div>
 
         <div class="topbar-right">
+          <button id="findCommand" aria-label="Search workspace"><i data-lucide="search"></i><span>Search workspace</span><kbd>Ctrl K</kbd></button>
           <div class="system-status"><span class="status-dot"></span>Local engine active</div>
           <button class="notification-button" id="tipButton" aria-label="Open alerts" data-goto="cases"><i data-lucide="bell"></i><span></span></button>
           <button class="notification-button" id="themeToggleBtn" aria-label="Toggle theme"><i data-lucide="moon"></i></button>
-          <div class="top-avatar">D</div>
+          <div class="top-avatar">G</div>
         </div>
       </header>
 
@@ -95,12 +96,8 @@
         <section class="page active" id="page-overview">
 
           <section class="welcome-section">
-            <div>
-              <p class="eyebrow">SECURITY OVERVIEW</p>
-              <h1>Welcome back, <span>Devayani</span></h1>
-              <p class="welcome-description">Monitor threats, analyze suspicious URLs and keep your digital environment secure — all computed on-device.</p>
-            </div>
-            <button class="date-button" data-goto="analytics"><i data-lucide="activity"></i>Live Overview<i data-lucide="chevron-down"></i></button>
+            <div><h1>Security overview</h1><p class="welcome-description" id="dailyBrief">Check a link or review your recent findings.</p></div>
+            <button class="date-button" data-goto="reports"><i data-lucide="file-down"></i>Export report</button>
           </section>
 
           <div id="signedIn" hidden>
@@ -111,35 +108,47 @@
               <button id="exitTeam" class="ghost">Sign out</button>
             </div>
           </div>
-          <section class="scanner-card">
-            <div class="scanner-heading">
-              <div class="scanner-icon"><i data-lucide="scan-search"></i></div>
-              <div>
-                <h3>Intelligent URL Scanner</h3>
-                <p>Analyze a website address for potential phishing indicators.</p>
+          <section class="scanner-card" id="launch">
+            <div class="radarArt" aria-hidden="true"><svg viewBox="0 0 400 270" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <linearGradient id="shell" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="#f5e9ff"/><stop offset=".32" stop-color="#bc9dff"/><stop offset=".58" stop-color="#6236e8"/><stop offset="1" stop-color="#c9baff"/></linearGradient>
+ <linearGradient id="face" x1=".2" y1="0" x2=".8" y2="1"><stop stop-color="#ad85ff"/><stop offset=".52" stop-color="#693ee5"/><stop offset="1" stop-color="#351492"/></linearGradient>
+ <linearGradient id="beam"><stop stop-color="#7c62ef" stop-opacity="0"/><stop offset="1" stop-color="#beabff"/></linearGradient>
+ <radialGradient id="halo"><stop stop-color="#7753ff" stop-opacity=".7"/><stop offset="1" stop-color="#663bfa" stop-opacity="0"/></radialGradient>
+ <path id="crest" d="M209 57 Q235 76 269 82 L269 131 Q267 181 209 211 Q151 181 149 131 V82 Q183 76 209 57Z"/>
+</defs>
+<circle cx="209" cy="134" r="183" fill="url(#halo)"/><circle cx="209" cy="134" r="91" stroke="#b6a3ff" stroke-opacity=".25" stroke-dasharray="none"/><circle cx="209" cy="134" r="113" stroke="#b6a3ff" stroke-opacity=".25" stroke-dasharray="2 5"/><circle cx="209" cy="134" r="137" stroke="#b6a3ff" stroke-opacity=".25" stroke-dasharray="none"/><circle cx="209" cy="134" r="163" stroke="#b6a3ff" stroke-opacity=".25" stroke-dasharray="2 5"/><circle cx="209" cy="134" r="193" stroke="#b6a3ff" stroke-opacity=".25" stroke-dasharray="none"/><path d="M307.0 134.0l7.0 0.0" stroke="#cab6ff" opacity=".45"/><path d="M306.5 144.2l3.0 0.3" stroke="#cab6ff" opacity=".45"/><path d="M304.9 154.4l2.9 0.6" stroke="#cab6ff" opacity=".45"/><path d="M302.2 164.3l2.9 0.9" stroke="#cab6ff" opacity=".45"/><path d="M298.5 173.9l2.7 1.2" stroke="#cab6ff" opacity=".45"/><path d="M293.9 183.0l6.1 3.5" stroke="#cab6ff" opacity=".45"/><path d="M288.3 191.6l2.4 1.8" stroke="#cab6ff" opacity=".45"/><path d="M281.8 199.6l2.2 2.0" stroke="#cab6ff" opacity=".45"/><path d="M274.6 206.8l2.0 2.2" stroke="#cab6ff" opacity=".45"/><path d="M266.6 213.3l1.8 2.4" stroke="#cab6ff" opacity=".45"/><path d="M258.0 218.9l3.5 6.1" stroke="#cab6ff" opacity=".45"/><path d="M248.9 223.5l1.2 2.7" stroke="#cab6ff" opacity=".45"/><path d="M239.3 227.2l0.9 2.9" stroke="#cab6ff" opacity=".45"/><path d="M229.4 229.9l0.6 2.9" stroke="#cab6ff" opacity=".45"/><path d="M219.2 231.5l0.3 3.0" stroke="#cab6ff" opacity=".45"/><path d="M209.0 232.0l0.0 7.0" stroke="#cab6ff" opacity=".45"/><path d="M198.8 231.5l-0.3 3.0" stroke="#cab6ff" opacity=".45"/><path d="M188.6 229.9l-0.6 2.9" stroke="#cab6ff" opacity=".45"/><path d="M178.7 227.2l-0.9 2.9" stroke="#cab6ff" opacity=".45"/><path d="M169.1 223.5l-1.2 2.7" stroke="#cab6ff" opacity=".45"/><path d="M160.0 218.9l-3.5 6.1" stroke="#cab6ff" opacity=".45"/><path d="M151.4 213.3l-1.8 2.4" stroke="#cab6ff" opacity=".45"/><path d="M143.4 206.8l-2.0 2.2" stroke="#cab6ff" opacity=".45"/><path d="M136.2 199.6l-2.2 2.0" stroke="#cab6ff" opacity=".45"/><path d="M129.7 191.6l-2.4 1.8" stroke="#cab6ff" opacity=".45"/><path d="M124.1 183.0l-6.1 3.5" stroke="#cab6ff" opacity=".45"/><path d="M119.5 173.9l-2.7 1.2" stroke="#cab6ff" opacity=".45"/><path d="M115.8 164.3l-2.9 0.9" stroke="#cab6ff" opacity=".45"/><path d="M113.1 154.4l-2.9 0.6" stroke="#cab6ff" opacity=".45"/><path d="M111.5 144.2l-3.0 0.3" stroke="#cab6ff" opacity=".45"/><path d="M111.0 134.0l-7.0 0.0" stroke="#cab6ff" opacity=".45"/><path d="M111.5 123.8l-3.0 -0.3" stroke="#cab6ff" opacity=".45"/><path d="M113.1 113.6l-2.9 -0.6" stroke="#cab6ff" opacity=".45"/><path d="M115.8 103.7l-2.9 -0.9" stroke="#cab6ff" opacity=".45"/><path d="M119.5 94.1l-2.7 -1.2" stroke="#cab6ff" opacity=".45"/><path d="M124.1 85.0l-6.1 -3.5" stroke="#cab6ff" opacity=".45"/><path d="M129.7 76.4l-2.4 -1.8" stroke="#cab6ff" opacity=".45"/><path d="M136.2 68.4l-2.2 -2.0" stroke="#cab6ff" opacity=".45"/><path d="M143.4 61.2l-2.0 -2.2" stroke="#cab6ff" opacity=".45"/><path d="M151.4 54.7l-1.8 -2.4" stroke="#cab6ff" opacity=".45"/><path d="M160.0 49.1l-3.5 -6.1" stroke="#cab6ff" opacity=".45"/><path d="M169.1 44.5l-1.2 -2.7" stroke="#cab6ff" opacity=".45"/><path d="M178.7 40.8l-0.9 -2.9" stroke="#cab6ff" opacity=".45"/><path d="M188.6 38.1l-0.6 -2.9" stroke="#cab6ff" opacity=".45"/><path d="M198.8 36.5l-0.3 -3.0" stroke="#cab6ff" opacity=".45"/><path d="M209.0 36.0l-0.0 -7.0" stroke="#cab6ff" opacity=".45"/><path d="M219.2 36.5l0.3 -3.0" stroke="#cab6ff" opacity=".45"/><path d="M229.4 38.1l0.6 -2.9" stroke="#cab6ff" opacity=".45"/><path d="M239.3 40.8l0.9 -2.9" stroke="#cab6ff" opacity=".45"/><path d="M248.9 44.5l1.2 -2.7" stroke="#cab6ff" opacity=".45"/><path d="M258.0 49.1l3.5 -6.1" stroke="#cab6ff" opacity=".45"/><path d="M266.6 54.7l1.8 -2.4" stroke="#cab6ff" opacity=".45"/><path d="M274.6 61.2l2.0 -2.2" stroke="#cab6ff" opacity=".45"/><path d="M281.8 68.4l2.2 -2.0" stroke="#cab6ff" opacity=".45"/><path d="M288.3 76.4l2.4 -1.8" stroke="#cab6ff" opacity=".45"/><path d="M293.9 85.0l6.1 -3.5" stroke="#cab6ff" opacity=".45"/><path d="M298.5 94.1l2.7 -1.2" stroke="#cab6ff" opacity=".45"/><path d="M302.2 103.7l2.9 -0.9" stroke="#cab6ff" opacity=".45"/><path d="M304.9 113.6l2.9 -0.6" stroke="#cab6ff" opacity=".45"/><path d="M306.5 123.8l3.0 -0.3" stroke="#cab6ff" opacity=".45"/><g stroke="url(#beam)" opacity=".8"><path d="M5 115H67L105 77H163M40 178H98L138 138H164M80 242H115L175 182"/><path d="M260 109H295L336 68H408M256 157H311L345 191H400M246 181L297 232H380"/></g>
+<g class="orbit"><path d="M209 134L337 86A137 137 0 0 1 346 134Z" fill="url(#beam)" opacity=".18"/><path stroke="url(#beam)" d="M208 134H346"/></g><circle cx="105" cy="77" r="7" fill="#9879ff" opacity=".27"/><circle cx="105" cy="77" r="3" fill="#dbd0ff"/><circle cx="98" cy="178" r="7" fill="#9879ff" opacity=".27"/><circle cx="98" cy="178" r="3" fill="#dbd0ff"/><circle cx="336" cy="68" r="7" fill="#9879ff" opacity=".27"/><circle cx="336" cy="68" r="3" fill="#dbd0ff"/><circle cx="345" cy="191" r="7" fill="#9879ff" opacity=".27"/><circle cx="345" cy="191" r="3" fill="#dbd0ff"/><circle cx="297" cy="232" r="7" fill="#9879ff" opacity=".27"/><circle cx="297" cy="232" r="3" fill="#dbd0ff"/><circle cx="280" cy="46" r="7" fill="#9879ff" opacity=".27"/><circle cx="280" cy="46" r="3" fill="#dbd0ff"/><circle cx="338" cy="134" r="7" fill="#9879ff" opacity=".27"/><circle cx="338" cy="134" r="3" fill="#dbd0ff"/><circle cx="115" cy="242" r="7" fill="#9879ff" opacity=".27"/><circle cx="115" cy="242" r="3" fill="#dbd0ff"/><use href="#crest" transform="translate(0 7)" stroke="#412093" stroke-width="6" fill="#4623a5"/>
+<use href="#crest" fill="url(#face)" stroke="url(#shell)" stroke-width="5"/>
+<use href="#crest" transform="translate(31.35 20.1) scale(.85)" stroke="#ded5ff" stroke-opacity=".64" stroke-width="1.5"/>
+<path d="M209 61V206Q156 175 152 132V85Q182 80 209 61" fill="white" opacity=".13"/>
+<path d="M182 131L201 150L237 112" stroke="#3915ac" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M182 127L201 146L237 108" stroke="white" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <div class="launchBody">
+              <p class="engine"><i data-lucide="scan-line"></i> URL SCANNER</p>
+              <h2>Check a suspicious link</h2>
+              <p>Inspect the URL for phishing signals without opening the page.</p>
+              <form class="scanner-form" id="overviewScanForm">
+                <i data-lucide="link-2"></i>
+                <input id="overviewUrlInput" aria-label="Website address" placeholder="Paste a URL or domain" autocomplete="off" spellcheck="false" />
+                <button type="submit">Analyze URL<i data-lucide="arrow-right"></i></button>
+              </form>
+              <div class="quickTools">
+                <button data-tool="bulk"><i data-lucide="files"></i>Bulk scan</button>
+                <button data-tool="qrFile"><i data-lucide="qr-code"></i>QR code</button>
+                <button data-tool="mail"><i data-lucide="mail"></i>Email</button>
+                <button id="trySample"><i data-lucide="play"></i>Try sample</button>
               </div>
             </div>
-
-            <form class="scanner-form" id="overviewScanForm">
-              <i data-lucide="search"></i>
-              <input type="text" id="overviewUrlInput" placeholder="Enter a website URL (e.g. https://example.com)" autocomplete="off" />
-              <button type="submit"><i data-lucide="scan-search"></i>Analyze URL</button>
-            </form>
-
             <div aria-live="polite" id="overviewScanResult"></div>
-
-            <div class="scanner-footer">
-              <span><i data-lucide="lock-keyhole"></i>Local scan · online checks are optional.</span>
-              <span>Heuristic analysis · runs locally</span>
-            </div>
           </section>
-
           <section class="stats-grid" id="statsGrid"></section>
 
-          <section class="analytics-grid">
+          <section class="panel priority" id="priorityPanel"><div class="panel-heading"><div><h3>Review queue</h3><p>Open cases ranked by priority</p></div><button data-goto="cases">All investigations <i data-lucide="arrow-up-right"></i></button></div><div id="priorityRows"></div></section>
+          <section class="analytics-grid" id="overviewAnalytics">
             <div class="panel analytics-panel">
               <div class="panel-heading">
-                <div><h3>Threat Analytics</h3><p>Scans per day, last 7 days</p></div>
+                <div><h3>Scan activity</h3><p>Scans per day, last 7 days</p></div>
                 <button data-goto="analytics">View details <i data-lucide="arrow-up-right"></i></button>
               </div>
               <div class="chart-summary">
@@ -151,7 +160,7 @@
 
             <div class="panel distribution-panel">
               <div class="panel-heading">
-                <div><h3>Threat Distribution</h3><p>By risk level, all scans</p></div>
+                <div><h3>Risk distribution</h3><p>By risk level, all scans</p></div>
                 <button aria-label="Threat information" data-goto="intel"><i data-lucide="external-link"></i></button>
               </div>
               <div class="distribution-visual">
@@ -165,7 +174,7 @@
 
           <section class="panel activity-panel">
             <div class="panel-heading">
-              <div><h3>Recent Scan Activity</h3><p>Latest URL analysis records</p></div>
+              <div><h3>Recent scans</h3><p>Latest URL analysis records</p></div>
               <button data-goto="history">View all <i data-lucide="arrow-up-right"></i></button>
             </div>
             <div class="table-wrapper">
@@ -241,7 +250,7 @@
 </section>
 <section class="page" id="page-cases">
   <div class="welcome-section"><div><p class="eyebrow">NOTIFICATION CENTRE</p><h1>Investigations</h1><p class="welcome-description">Review flagged scans and record your decision on this device.</p></div></div>
-  <div class="panel pro"><div class="flexrow"><h3>Incident timeline</h3><select id="caseFilter" aria-label="Filter cases"><option>Open</option><option>High</option><option>Medium</option><option>Resolved</option><option>False positive</option><option>All</option></select></div><div id="timeline"></div></div>
+  <div class="panel pro"><div class="flexrow"><h3>Incident timeline</h3><select id="caseFilter" aria-label="Filter cases"><option>Open</option><option>Starred</option><option>High</option><option>Medium</option><option>Resolved</option><option>False positive</option><option>All</option></select></div><div class="flexrow"><input type="search" id="caseQuery" placeholder="Filter by hostname or note" aria-label="Filter investigations"><select id="caseOrder" aria-label="Order investigations"><option>Priority first</option><option>Newest first</option><option>Oldest first</option></select><button class="ghost" id="briefExport">Export redacted brief</button></div><div id="timeline"></div></div>
   <div id="team" class="panel pro"><h3>Team workspace</h3><p>Local mode · Sign-in, shared cases and external domain checks require the team server. No credentials are collected here.</p><a class="primary-btn" href="https://phishshield-team.onrender.com/#team" rel="noopener noreferrer">Open team sign-in</a></div>
 </section>
 <section class="page" id="page-intel">
@@ -461,9 +470,13 @@
 
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
-  <script src="model.js?v=24"></script>
-  <script src="script.js?v=24"></script>
-  <script src="workspace.js?v=24"></script>
+  <script src="model.js?v=30"></script>
+  <script src="script.js?v=30"></script>
+  <script src="workspace.js?v=30"></script>
+  <dialog id="commands" aria-label="Workspace search">
+    <div class="findbar"><i data-lucide="search"></i><input id="findInput" placeholder="Search pages and scanned domains" aria-label="Search pages and domains"><button id="closeFind" aria-label="Close search">Esc</button></div>
+    <div id="matches"></div>
+  </dialog>
 </body>
 </html>
 
