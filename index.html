@@ -7,8 +7,8 @@
   <meta name="description" content="PhishShield analyzes URLs for phishing red flags entirely in your browser with optional team investigations." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9B%A1%EF%B8%8F%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=30" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=41" />
 </head>
 <body>
 
@@ -20,7 +20,7 @@
     <aside class="sidebar" id="sidebar">
 
       <div class="brand">
-        <div class="brand-icon"><i data-lucide="shield-check"></i></div>
+        <div class="brand-icon"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linejoin="round"><path d="M12 1.6 21 5v6Q21 18 12 22 3 18 3 11V5Z" fill="#c4b5fd44"/><path d="m7 12 3.5 3.5L17 8M12 2v9" stroke-linecap="round"/></svg></div>
         <div class="brand-name">
           <h2>Phish<span>Shield</span></h2>
           <p>SECURITY INTELLIGENCE</p>
@@ -28,22 +28,20 @@
         <button class="mobile-close" id="mobileCloseBtn" aria-label="Close menu"><i data-lucide="x"></i></button>
       </div>
 
-      <div class="workspace">
+      <button class="workspace" id="switchSpace" aria-label="Switch workspace">
         <div class="workspace-icon"><i data-lucide="shield-check"></i></div>
         <div>
-          <h4>PhishShield Labs</h4>
-          <p>Security operations</p>
-        </div>
-      </div>
+          <h4>Personal workspace</h4>
+          <p>Local scan history</p></div><i data-lucide="chevrons-up-down"></i></button>
 
       <p class="nav-heading">WORKSPACE</p>
       <nav class="navigation" id="mainNav">
         <button class="nav-item active" data-page="overview"><i data-lucide="layout-dashboard"></i><span>Overview</span></button>
-        <button class="nav-item" data-page="scanner"><i data-lucide="scan-search"></i><span>URL Scanner</span></button>
+        <p class="nav-heading">DETECTION</p><button class="nav-item" data-page="scanner"><i data-lucide="scan-search"></i><span>URL Scanner</span></button>
         <button class="nav-item" data-page="lab"><i data-lucide="layers"></i><span>Scan Tools</span></button>
-        <button class="nav-item" data-page="cases"><i data-lucide="inbox"></i><span>Investigations</span><span id="caseCount" class="nav-badge">0</span></button>
+        <p class="nav-heading">INTELLIGENCE</p><button class="nav-item" data-page="cases"><i data-lucide="inbox"></i><span>Investigations</span><span id="caseCount" class="nav-badge">0</span></button>
         <button class="nav-item" data-page="intel"><i data-lucide="shield-alert"></i><span>Threat Intelligence</span><span class="nav-badge">12</span></button>
-        <button class="nav-item" data-page="history"><i data-lucide="history"></i><span>Scan History</span></button>
+        <p class="nav-heading">MANAGEMENT</p><button class="nav-item" data-page="history"><i data-lucide="history"></i><span>Scan History</span></button>
         <button class="nav-item" data-page="analytics"><i data-lucide="bar-chart-3"></i><span>Analytics</span></button>
         <button class="nav-item" data-page="reports"><i data-lucide="file-text"></i><span>Reports</span></button>
       </nav>
@@ -77,16 +75,16 @@
       <header class="topbar">
         <button class="mobile-menu" id="mobileMenuBtn" aria-label="Open menu"><i data-lucide="menu"></i></button>
 
-        <div class="breadcrumb">
+        <button id="fold" aria-label="Collapse sidebar"><i data-lucide="panel-left"></i></button><div class="breadcrumb">
           <span>Workspace</span><span>/</span><strong id="breadcrumbLabel">Overview</strong>
         </div>
 
         <div class="topbar-right">
           <button id="findCommand" aria-label="Search workspace"><i data-lucide="search"></i><span>Search workspace</span><kbd>Ctrl K</kbd></button>
           <div class="system-status"><span class="status-dot"></span>Local engine active</div>
-          <button class="notification-button" id="tipButton" aria-label="Open alerts" data-goto="cases"><i data-lucide="bell"></i><span></span></button>
+          <button class="notification-button" id="tipButton" aria-label="Open alerts" ><i data-lucide="bell"></i><span></span></button>
           <button class="notification-button" id="themeToggleBtn" aria-label="Toggle theme"><i data-lucide="moon"></i></button>
-          <div class="top-avatar">G</div>
+          <button class="top-avatar" aria-label="Profile">G</button>
         </div>
       </header>
 
@@ -96,8 +94,8 @@
         <section class="page active" id="page-overview">
 
           <section class="welcome-section">
-            <div><h1>Security overview</h1><p class="welcome-description" id="dailyBrief">Check a link or review your recent findings.</p></div>
-            <button class="date-button" data-goto="reports"><i data-lucide="file-down"></i>Export report</button>
+            <div><h1 id="welcome">Welcome to <span>PhishShield</span></h1><p class="welcome-description" id="dailyBrief">Check a link or review your recent findings.</p></div>
+            <div class="actions"><button class="date-button" id="widgets" aria-label="Customize dashboard"><i data-lucide="sliders-horizontal"></i></button><button class="date-button" id="exportMenu"><i data-lucide="file-down"></i>Export report</button></div>
           </section>
 
           <div id="signedIn" hidden>
@@ -131,7 +129,7 @@
               <form class="scanner-form" id="overviewScanForm">
                 <i data-lucide="link-2"></i>
                 <input id="overviewUrlInput" aria-label="Website address" placeholder="Paste a URL or domain" autocomplete="off" spellcheck="false" />
-                <button type="submit">Analyze URL<i data-lucide="arrow-right"></i></button>
+                <button type="button" class="inputTool" aria-label="Paste URL" data-paste><i data-lucide="clipboard"></i></button><button type="button" class="inputTool" aria-label="Clear URL" data-clear><i data-lucide="x"></i></button><button type="submit">Analyze URL<i data-lucide="arrow-right"></i></button>
               </form>
               <div class="quickTools">
                 <button data-tool="bulk"><i data-lucide="files"></i>Bulk scan</button>
@@ -142,7 +140,7 @@
             </div>
             <div aria-live="polite" id="overviewScanResult"></div>
           </section>
-          <section class="stats-grid" id="statsGrid"></section>
+          <section class="stats-grid" id="statsGrid"></section><div id="insights"></div>
 
           <section class="panel priority" id="priorityPanel"><div class="panel-heading"><div><h3>Review queue</h3><p>Open cases ranked by priority</p></div><button data-goto="cases">All investigations <i data-lucide="arrow-up-right"></i></button></div><div id="priorityRows"></div></section>
           <section class="analytics-grid" id="overviewAnalytics">
@@ -209,8 +207,8 @@
 
             <form class="scanner-form" id="scannerPageForm">
               <i data-lucide="search"></i>
-              <input type="text" id="scannerPageUrlInput" placeholder="Enter a website URL (e.g. https://example.com)" autocomplete="off" />
-              <button type="submit"><i data-lucide="scan-search"></i>Analyze URL</button>
+              <input type="text" aria-label="Website address" id="scannerPageUrlInput" placeholder="Enter a website URL (e.g. https://example.com)" autocomplete="off" />
+              <button type="button" class="inputTool" aria-label="Paste URL" data-paste><i data-lucide="clipboard"></i></button><button type="button" class="inputTool" aria-label="Clear URL" data-clear><i data-lucide="x"></i></button><button type="submit"><i data-lucide="scan-search"></i>Analyze URL</button>
             </form>
 
             <div class="sample-row">
@@ -457,7 +455,7 @@
 
   <!-- ============ SCAN DETAILS MODAL ============ -->
   <div class="modal-overlay" id="modalOverlay">
-    <div class="scan-details-modal" id="scanDetailsModal">
+    <div role="dialog" aria-modal="true" aria-label="Investigation" class="scan-details-modal" id="scanDetailsModal">
       <div class="modal-header">
         <h3>Scan Details</h3>
         <button class="modal-close" id="modalCloseBtn" aria-label="Close"><i data-lucide="x"></i></button>
@@ -470,13 +468,14 @@
 
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
-  <script src="model.js?v=30"></script>
-  <script src="script.js?v=30"></script>
-  <script src="workspace.js?v=30"></script>
+  <script src="model.js?v=41"></script>
+  <script src="script.js?v=41"></script>
+  <script src="workspace.js?v=41"></script>
   <dialog id="commands" aria-label="Workspace search">
     <div class="findbar"><i data-lucide="search"></i><input id="findInput" placeholder="Search pages and scanned domains" aria-label="Search pages and domains"><button id="closeFind" aria-label="Close search">Esc</button></div>
     <div id="matches"></div>
   </dialog>
-</body>
+<dialog id="sheet" aria-labelledby="sheetTitle"><div class="sheetHead"><h2 id="sheetTitle"></h2><button aria-label="Close" id="dismiss"><i data-lucide="x"></i></button></div><div id="sheetBody"></div></dialog>
+<script src="studio.js?v=41"></script></body>
 </html>
 

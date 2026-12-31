@@ -102,3 +102,42 @@ test('sample preserves drafts, reviews persist and brief omits sensitive fields'
   assert.doesNotMatch(summary, /confidential|paypal-login|urgent-password-reset/i);
   w.close();
 });
+
+test('studio filters, theme persistence and accessible review drawer', () => {
+  const studio = new JSDOM(fs.readFileSync('index.html', 'utf8'), {
+    url: 'https://site.example/',
+    runScripts: 'outside-only',
+  }).window;
+  studio.matchMedia = () => ({ matches: true });
+  studio.HTMLElement.prototype.scrollIntoView = () => {};
+  studio.HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  studio.HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+  studio.eval(
+    ['model.js', 'script.js', 'workspace.js', 'studio.js']
+      .map((f) => fs.readFileSync(f, 'utf8'))
+      .join('\n'),
+  );
+  studio.document.dispatchEvent(new studio.Event('DOMContentLoaded'));
+  const get = (id) => studio.document.getElementById(id);
+  get('widgets').click();
+  get('palette').value = 'oled';
+  get('palette').dispatchEvent(new studio.Event('change'));
+  assert.equal(studio.document.documentElement.dataset.theme, 'oled');
+  get('dismiss').click();
+  get('trySample').click();
+  assert.equal(get('statsGrid').children.length, 6);
+  assert.equal(get('statsGrid').children[4].querySelector('h2').textContent, '30');
+  get('filters').click();
+  get('level').value = 'Low';
+  get('sheetBody').querySelector('button').click();
+  assert.equal(get('historyTableBody').querySelector('[data-more]'), null);
+  get('priorityRows').querySelector('button').click();
+  assert.equal(studio.document.activeElement, get('modalCloseBtn'));
+  get('modalCloseBtn').click();
+  assert.equal(studio.document.querySelector('.app-layout').inert, false);
+  studio.close();
+});

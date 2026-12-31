@@ -60,7 +60,18 @@ app.use(
     },
   }),
 );
+app.get('/insights.js', (_, res) => res.sendFile('dist/insights.js', { root: process.cwd() }));
+for (const family of ['dm-sans', 'manrope', 'jetbrains-mono']) {
+  app.get('/' + family + '.woff2', (_, res) =>
+    res.sendFile(
+      'node_modules/@fontsource-variable/' + family + '/files/' + family + '-latin-wght-normal.woff2',
+      { root: process.cwd() },
+    ),
+  );
+}
 const html = readFileSync('index.html', 'utf8')
+  .replace(/<link [^>]*fonts[.]googleapis[^>]+>/g, '')
+  .replace('<head>', '<head><link rel="stylesheet" href="/fonts.css">')
   .replace('<head>', '<head><meta name="team-server" content="enabled">')
   .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/lucide[^"]+/, '/lucide.min.js')
   .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/jsqr[^"]+/, '/jsQR.js');
@@ -69,7 +80,9 @@ for (const file of [
   'model.js',
   'script.js',
   'workspace.js',
+  'studio.js',
   'style.css',
+  'fonts.css',
   'node_modules/jsqr/dist/jsQR.js',
   'node_modules/lucide/dist/umd/lucide.min.js',
 ])
@@ -285,6 +298,7 @@ app.post('/api/reputation', limit(4, 60000), async (req, res) => {
     expiry: dates?.not_after,
   });
 });
+app.get(/^(?!\/api(?:\/|$)).*/, (_, res) => res.status(404).sendFile('404.html', { root: process.cwd() }));
 app.use((err, req, res, next) => {
   console.error(err.name);
   fail(res, 'Request could not be completed.', err.status || 500);

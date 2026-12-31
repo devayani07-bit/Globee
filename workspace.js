@@ -330,6 +330,7 @@ function reflectSession() {
   document
     .querySelectorAll('.avatar, .top-avatar')
     .forEach((el) => (el.textContent = name[0].toUpperCase()));
+  window.syncStudio?.();
   const banner = byId('signedIn');
   banner.hidden = !account;
   if (account) {
@@ -372,6 +373,7 @@ async function startTeam(afterLogin = false) {
       <button class="primary-btn">Sign in</button><output id="loginFeedback" role="status" aria-live="polite"></output></form></div>
 `,
     );
+    window.decorateLogin?.();
     let register = false;
     const enrollment = byId('enrollment');
     const syncPanel = () => {
@@ -487,6 +489,8 @@ async function startTeam(afterLogin = false) {
     if (!refreshButton.isConnected) return;
     if (known && rows.some((r) => !known.has(r._id)))
       showToast('New shared case in Team workspace', 'info');
+    window.teamRecords = rows;
+    window.syncStudio?.();
     known = new Set(rows.map((r) => r._id));
     byId('shared').innerHTML =
       rows
@@ -609,7 +613,7 @@ function evidence(s) {
     ? `<button class="ghost" data-inspect="${escapeHtml(s.id)}">Check domain, TLS &amp; feed</button>
     <small>Sends the hostname and a URL fingerprint to PhishShield. Checks the registry and a TLS connection on port 443. Only use for public domains.</small>`
     : '<a class="ghost" href="https://phishshield-team.onrender.com/" rel="noreferrer">Open full scanner for online checks</a>';
-  return `<div class="evidence" data-evidence="${escapeHtml(s.id)}"><dl>${rows}</dl>
+  return `<div class="evidence" data-evidence="${escapeHtml(s.id)}"><p>${escapeHtml(data.Recommendation)}</p><details><summary>Technical details</summary><dl>${rows}</dl></details>
     ${s.intel ? '<small>Checked ' + escapeHtml(formatDateTime(s.intel.at)) + ' · Phishing.Database active list · A missing match does not prove safety.</small>' : ''}
     ${action}<output aria-live="polite"></output></div>`;
 }
@@ -687,7 +691,8 @@ function updateBrief(flagged, open) {
       ' · ' +
       high +
       ' high risk · ' +
-      domains + (domains === 1 ? ' domain' : ' domains')
+      domains +
+      (domains === 1 ? ' domain' : ' domains')
     : 'No open cases. Check a link or review previous scans.';
   byId('priorityRows').innerHTML = todo.length
     ? todo

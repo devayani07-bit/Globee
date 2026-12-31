@@ -1,6 +1,6 @@
 /* =====================================================================
    PHISHSHIELD — CLIENT-SIDE SECURITY INTELLIGENCE ENGINE
-   100% static: no backend, no database. Everything below runs in the
+   Local analysis runs in the
    visitor's own browser and scan history is kept in localStorage only.
 ===================================================================== */
 
@@ -279,13 +279,22 @@ function renderStats(containerId, scans) {
   const medium = scans.filter((s) => s.riskLevel === 'Medium').length;
 
   const cards = [
-    { title: 'Total scans', value: total, icon: 'globe', color: 'purple', delta: computeDelta(scans, () => true) },
-    { title: 'High risk', value: high, icon: 'shield-alert', color: 'pink', delta: computeDelta(scans, (s) => s.riskLevel === 'High') },
-    { title: 'Low risk', value: low, icon: 'shield-check', color: 'green', delta: computeDelta(scans, (s) => s.riskLevel === 'Low') },
-    { title: 'Medium risk', value: medium, icon: 'activity', color: 'orange', delta: computeDelta(scans, (s) => s.riskLevel === 'Medium') }
+    { title: 'Total URLs scanned', value: total, icon: 'globe', color: 'purple', delta: computeDelta(scans, () => true) },
+    { title: 'Threats detected', value: high, icon: 'shield-alert', color: 'pink', delta: computeDelta(scans, (s) => s.riskLevel === 'High') },
+    { title: 'Low-risk URLs', value: low, icon: 'shield-check', color: 'green', delta: computeDelta(scans, (s) => s.riskLevel === 'Low') },
+    { title: 'Suspicious URLs', value: medium, icon: 'activity', color: 'orange', delta: computeDelta(scans, (s) => s.riskLevel === 'Medium') }
   ];
 
-  el.innerHTML = cards.map((c) => {
+  const open = s => (!s.review || s.review==='Open') && (s.riskLevel!=='Low'||s.starred||s.note||s.review);
+  const score = rows => rows.length ? Math.round(100-rows.reduce((v,s)=>v+s.riskScore,0)/rows.length) : null;
+  const recent=score(scans.filter(s=>withinWindow(s.createdAt,7,0))), previous=score(scans.filter(s=>withinWindow(s.createdAt,14,7)));
+  cards.push({title:'Security score',value:score(scans)??'—',icon:'gauge',color:'purple',delta: previous && recent!==null ? {label: ((recent-previous)*100/previous).toFixed(1)+'%',positive:recent>=previous}:{neutral:true,label:'—'}},
+  {title:'Active incidents',value:scans.filter(open).length,icon:'inbox',color:'orange',delta:computeDelta(scans,open)});
+  const filters=[()=>true,s=>s.riskLevel==='High',s=>s.riskLevel==='Low',s=>s.riskLevel==='Medium',()=>true,open];
+  el.innerHTML = cards.map((c,i) => {
+    const data=scans.filter(filters[i]);
+    const points=dailyCounts(data,7).map(b=>b.count);
+    const spark=data.length && i!==4 ? '<svg class="spark" viewBox="0 0 72 24" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="2" points="'+points.map((v,x)=>[x*12,22-20*v/Math.max(...points,1)].join(',')).join(' ')+'"/></svg>':'';
     const arrowIcon = c.delta.neutral ? 'minus' : (c.delta.positive ? 'arrow-up-right' : 'arrow-down-right');
     const changeClass = c.delta.neutral ? 'neutral' : (c.delta.positive ? 'positive' : 'negative');
     return `
@@ -296,7 +305,7 @@ function renderStats(containerId, scans) {
         </div>
         <p class="stat-title">${c.title}</p>
         <h2>${c.value}</h2>
-        <p class="stat-caption">7-day change</p>
+        <p class="stat-caption">${i===4?'100 − mean risk':'7-day change'}</p>${spark}
       </div>`;
   }).join('');
 
@@ -361,7 +370,7 @@ function tableRowsHtml(scans, { withViewButton }) {
       <td>
         <div class="domain-cell">
           <div class="domain-icon"><i data-lucide="globe"></i></div>
-          ${escapeHtml(scan.scannedURL)}
+          <span class="urlText">${escapeHtml(scan.scannedURL)}</span><button aria-label="Copy URL" data-copy="${escapeHtml(scan.id)}"><i data-lucide="copy"></i></button><button aria-label="Scan actions" data-more="${escapeHtml(scan.id)}">•••</button>
           ${withViewButton ? `<button type="button" class="view-details-button" data-view-scan="${escapeHtml(scan.id)}"><i data-lucide="eye"></i>View Details</button>` : ''}
         </div>
       </td>
@@ -374,7 +383,7 @@ function tableRowsHtml(scans, { withViewButton }) {
 function renderRecentActivity(scans) {
   const el = document.getElementById('recentActivityBody');
   if (!el) return;
-  el.innerHTML = tableRowsHtml(scans.slice(0, 5), { withViewButton: false });
+  el.innerHTML = tableRowsHtml(scans.slice(0, 5), { withViewButton: true });
   refreshIcons();
 }
 
@@ -385,7 +394,7 @@ function renderHistoryTable() {
   const filtered = q
     ? state.scans.filter((s) => String(s.scannedURL || '').toLowerCase().includes(q))
     : state.scans;
-  el.innerHTML = tableRowsHtml(filtered, { withViewButton: true });
+  el.innerHTML = tableRowsHtml(window.pageRows?.(filtered) ?? filtered, { withViewButton: true });
   refreshIcons();
 }
 
@@ -467,7 +476,10 @@ function renderScanOutcome(container, outcome, { detailed }) {
       <div class="scan-result-body">
         <strong>Risk Level: ${outcome.riskLevel}</strong>
         <p>Risk Score: ${outcome.riskScore}/100 · ${outcome.indicators.length} security indicator${outcome.indicators.length === 1 ? '' : 's'} detected for ${escapeHtml(outcome.hostname)}</p>
+        <div class="meter" style="--score:${outcome.riskScore}"><b>${outcome.riskScore}</b></div>
+        <p>Low risk does not guarantee a safe site.</p>
         ${scanActions(outcome)}
+        <div class="actions"><button class="ghost" data-savefile="${escapeHtml(outcome.id)}">Download report</button><button data-repeat="${escapeHtml(outcome.id)}" class="ghost">Scan again</button></div>
         ${detailed ? `
           <div class="result-detail">
             <div class="risk-score-section">
@@ -515,13 +527,16 @@ function openScanModal(scanId) {
       ${scanActions(scan, true)}
     </div>`;
 
+  window.drawerFocus?.(true);
   document.getElementById('modalOverlay').classList.add('visible');
+  document.getElementById('modalCloseBtn').focus();
   document.getElementById('modalContent').scrollTop=0;
   refreshIcons();
 }
 
 function closeScanModal() {
   document.getElementById('modalOverlay').classList.remove('visible');
+  window.drawerFocus?.(false);
 }
 
 /* --------------------------- REPORT BUILDING --------------------------- */
@@ -653,6 +668,7 @@ function renderAll() {
   renderTopIndicators(state.scans);
   renderReportPreview();
   refreshWorkspace();
+  window.syncStudio?.();
 
   const countEl = document.getElementById('storedScanCount');
   if (countEl) countEl.textContent = state.scans.length;
@@ -684,6 +700,7 @@ function showPage(pageId) {
 
   window.scrollTo?.(0,0);
   if (pageId === 'history') renderHistoryTable();
+  window.syncStudio?.();
   if (pageId === 'reports') renderReportPreview();
 }
 
@@ -702,7 +719,7 @@ function applyTheme(theme) {
   if (theme === 'light') {
     document.documentElement.setAttribute('data-theme', 'light');
   } else {
-    document.documentElement.removeAttribute('data-theme');
+    document.documentElement.setAttribute('data-theme',theme);
   }
   const themeSwitch = document.getElementById('themeSwitch');
   if (themeSwitch) themeSwitch.checked = theme === 'light';
@@ -813,7 +830,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e.target.id === 'modalOverlay') closeScanModal();
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeScanModal();
+    if (e.key === "Escape" && !document.querySelector("dialog[open]")) closeScanModal();
   });
 
   // Settings: thresholds
@@ -832,12 +849,12 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // Settings: clear history
-  document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+  document.getElementById('clearHistoryBtn').addEventListener('click', async () => {
     if (state.scans.length === 0) {
       showToast('There is no scan history to clear.', 'info');
       return;
     }
-    const confirmed = window.confirm('This will permanently delete all locally stored scan history. Continue?');
+    const confirmed = await window.confirmClear();
     if (!confirmed) return;
     clearAllScans();
     for (const id of ['overviewScanResult','scannerPageResult','qrResult','batchOut','mailOut','dayInfo']) document.getElementById(id).replaceChildren();
