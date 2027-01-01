@@ -148,7 +148,7 @@
               </form>
               <div class="quickTools">
                 <button data-tool="bulk"><i data-lucide="files"></i>Bulk scan</button>
-                <button data-tool="qrFile"><i data-lucide="qr-code"></i>QR code</button>
+                <button type="button" data-camera="overviewScanResult" aria-haspopup="dialog"><i data-lucide="camera"></i>Scan QR</button><button data-tool="qrFile"><i data-lucide="qr-code"></i>QR image</button>
                 <button data-tool="mail"><i data-lucide="mail"></i>Email</button>
                 <button id="trySample"><i data-lucide="play"></i>Try sample</button>
               </div>
@@ -227,6 +227,7 @@
               <button type="button" class="inputTool" aria-label="Paste URL" data-paste><i data-lucide="clipboard"></i></button><button type="button" class="inputTool" aria-label="Clear URL" data-clear><i data-lucide="x"></i></button><button type="submit"><i data-lucide="scan-search"></i>Analyze URL</button>
             </form>
 
+            <div class="quickTools" style="margin-top:16px"><button type="button" data-camera="scannerPageResult" aria-haspopup="dialog"><i data-lucide="camera"></i>Scan QR</button><button type="button" data-tool="qrFile"><i data-lucide="image"></i>Upload QR image</button></div>
             <div class="sample-row">
               <span>Try a sample:</span>
               <button type="button" class="sample-chip safe" data-sample="https://github.com"><i data-lucide="zap"></i>Low-risk example</button>
@@ -257,6 +258,7 @@
     <textarea id="bulk" rows="5" placeholder="https://example.com" aria-label="URLs"></textarea>
     <button id="batchGo" class="primary-btn">Scan list</button><output id="batchOut"></output></article>
     <article data-module="qr" class="panel pro"><h3>QR image</h3><p>Choose a PNG or JPEG up to 5 MB. Only web links are analyzed. The image stays in your browser.</p>
+    <div class="quickTools" style="margin:16px 0"><button type="button" data-camera="qrResult" aria-haspopup="dialog"><i data-lucide="camera"></i>Scan QR</button></div>
     <input id="qrFile" type="file" accept="image/png,image/jpeg" aria-label="QR image"><output id="qrOut"></output><div id="qrResult"></div></article>
     <article data-module="email" class="panel pro"><h3>Email review</h3><p>Paste plain text, including From and Reply-To if available. Links are checked locally without saving the message.</p>
     <textarea id="mail" rows="6" placeholder="Paste message…" aria-label="Email content" maxlength="50000"></textarea>
@@ -505,6 +507,117 @@
     <div id="matches"></div>
   </dialog>
 <dialog id="sheet" aria-labelledby="sheetTitle"><div class="sheetHead"><h2 id="sheetTitle"></h2><button aria-label="Close" id="dismiss"><i data-lucide="x"></i></button></div><div id="sheetBody"></div></dialog>
-<script src="studio.js?v=62"></script></body>
+<script src="studio.js?v=62"></script>
+<dialog id="qrCamera" aria-labelledby="cameraTitle" style="margin:auto;width:min(92vw,420px);max-height:90dvh;overflow:auto;background:var(--bg-elevated,#181824);color:var(--text);border:1px solid #9684fb55;border-radius:22px;padding:22px">
+  <div class="sheetHead"><h2 id="cameraTitle">Scan QR</h2><button type="button" id="stopCamera" style="color:var(--text);padding:8px 12px;border:1px solid var(--border);border-radius:10px" autofocus>Close</button></div>
+  <video muted playsinline style="width:100%;max-height:48dvh;background:#101018;border-radius:14px;margin:14px 0" hidden></video>
+  <p role="status" style="line-height:1.55"></p>
+</dialog>
+<script>
+(() => {
+  const modal = document.getElementById('qrCamera');
+  const video = modal.querySelector('video');
+  const status = modal.querySelector('[role=status]');
+  let active;
+  function stop() {
+    clearTimeout(active?.timer);
+    active?.stream?.getTracks().forEach(track => track.stop());
+    active = null;
+    video.srcObject = null;
+    video.hidden = true;
+  }
+  function closeCamera() {
+    stop();
+    modal.close();
+  }
+  function fail(message) {
+    stop();
+    status.textContent = message;
+  }
+  document.getElementById('stopCamera').onclick = closeCamera;
+  modal.oncancel = stop;
+  modal.onclose = () => { if (!modal.open) stop(); };
+  window.addEventListener('pagehide', closeCamera);
+  window.addEventListener('hashchange', closeCamera);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) closeCamera(); });
+
+  async function start(button) {
+    if (modal.open) return;
+    modal.showModal();
+    status.textContent = 'Allow camera access to scan a QR code. Video stays on this device.';
+    if (!navigator.mediaDevices?.getUserMedia)
+      return fail('Camera unavailable. Use HTTPS in a supported browser or upload a QR image.');
+    const session = active = {};
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' } }, audio: false
+      });
+      if (active !== session) return stream.getTracks().forEach(track => track.stop());
+      session.stream = stream;
+      stream.getVideoTracks()[0].onended = () => {
+        if (active === session) fail('Camera disconnected. Close and try again.');
+      };
+      video.srcObject = stream;
+      video.hidden = false;
+      await video.play();
+      if (active !== session) return;
+      let detector;
+      try { detector = new BarcodeDetector({formats:['qr_code']}); } catch {}
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d', {willReadFrequently:true});
+      status.textContent = 'Point the camera at a QR code. Web links are checked without opening them.';
+      async function read() {
+        if (active !== session) return;
+        let value;
+        if (video.readyState >= 2 && video.videoWidth) {
+          if (detector) {
+            try { value = (await detector.detect(video))[0]?.rawValue; }
+            catch { detector = null; }
+            if (active !== session) return;
+          }
+          if (!detector) {
+            if (!window.jsQR) return fail('QR decoder unavailable. Reload with an internet connection.');
+            const scale = Math.min(1, 800 / Math.max(video.videoWidth, video.videoHeight));
+            canvas.width = Math.round(video.videoWidth * scale);
+            canvas.height = Math.round(video.videoHeight * scale);
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const frame = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            value = window.jsQR(frame.data, frame.width, frame.height)?.data;
+          }
+        }
+        if (value != null) {
+          value = value.trim();
+          if (!/^https?:\/\/\S+$/i.test(value) || !validURL(value))
+            return fail('This QR code does not contain an HTTP or HTTPS link. Close and try another code.');
+          closeCamera();
+          const result = document.getElementById(button.dataset.camera);
+          if (result.id === 'qrResult') document.getElementById('qrOut').textContent = '';
+          runScan(value, result, result.id !== 'overviewScanResult', null, 'QR');
+          result.scrollIntoView({block:'nearest'});
+          return;
+        }
+        session.timer = setTimeout(scan, 180);
+      }
+      function scan() {
+        read().catch(() => {
+          if (active === session) fail('Could not read the camera. Try uploading a QR image.');
+        });
+      }
+      scan();
+    } catch (error) {
+      if (active === session) fail(error.name === 'NotAllowedError'
+        ? 'Camera access denied. Allow camera access in site settings or upload a QR image.'
+        : 'Camera unavailable. Check that it is connected and free, or upload a QR image.');
+    }
+  }
+  function validURL(value) {
+    try { return Boolean(new URL(value).hostname); } catch { return false; }
+  }
+  document.querySelectorAll('[data-camera]').forEach(button => {
+    button.onclick = () => start(button);
+  });
+})();
+</script>
+</body>
 </html>
 
