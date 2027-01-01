@@ -118,9 +118,11 @@ function scanActions(s, detail = false) {
   return `${evidence(s)}${model ? '<p>Experimental model · ' + prediction(s, model) + '</p>' : ''}
     <div class="flexrow">${detail ? ['Open', 'Resolved', 'False positive'].map((v) => `<button class="ghost" data-review="${id}" data-decision="${v}">${v}</button>`).join('') : `<button class="ghost" data-view-scan="${id}">Investigate</button>`}</div>
     ${detail ? '<p>Review · ' + escapeHtml(s.review || 'Open') + '</p>' + (s.events || []).map((e) => '<p>' + escapeHtml(formatDateTime(e.at) + ' · ' + e.action) + '</p>').join('') : ''}
+    ${!detail && account ? `<div class="flexrow"><button class="ghost" data-quick-share="${id}">Share host & score with team</button><button class="ghost" data-open-team>Team results</button></div><output role="status"></output>` : ''}
     ${detail && account ? `<div class="flexrow"><button class="ghost" data-share="${id}">Share host & score with team</button>${account.intel ? `<button class="ghost" data-lookup="${id}">Send hostname to VirusTotal</button>` : ''}</div><output id="remoteResult"></output>` : ''}`;
 }
 function refreshWorkspace() {
+  updateLocalPicker();
   const filter = byId('caseFilter').value;
   const flagged = state.scans.filter((s) => s.riskLevel !== 'Low' || s.review || s.starred || s.note);
   const open = flagged.filter((s) => !s.review || s.review === 'Open').length;
@@ -293,6 +295,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   if (document.querySelector('meta[name="team-server"]')) {
     const openTeam = () => {
+      byId('refreshTeam')?.click();
       showPage('cases');
       byId('team').scrollIntoView({ block: 'start' });
       closeMobileSidebar();
@@ -308,6 +311,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // Same-origin team mode is enabled only by the Node server.
 async function api(path, body, method = body ? 'POST' : 'GET') {
   const response = await fetch('/api/' + path, {
+    signal: AbortSignal.timeout(30000),
     method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -464,72 +468,276 @@ async function startTeam(afterLogin = false) {
     return;
   }
   byId('teamMsg').textContent =
-    account.name +
-    ' · ' +
-    account.role +
-    ' · Domain intelligence ' +
-    (account.intel ? 'available' : 'not configured');
+    account.name + ' · ' + account.role + (account.intel ? ' · VirusTotal available' : '');
   team.insertAdjacentHTML(
     'beforeend',
-    '<div class="flexrow"><button id="refreshTeam" class="ghost">Refresh cases</button><button id="logout" class="ghost">Sign out</button></div><div id="shared"></div><output id="auditLog"></output>',
+    `
+    <div class="flexrow teamToolbar">
+      <button id="refreshTeam" class="ghost">Refresh results</button>
+      <button id="logout" class="ghost">Sign out</button>
+    </div>
+    <button id="latestShared" class="ghost" hidden></button>
+    <section class="teamScan">
+      <h3>Scan &amp; share</h3>
+      <p>Analysis runs here. Your team receives the hostname and score with your username, time and a scan reference. Paths, query strings and private notes stay on this device.</p>
+      <form id="teamForm"><input aria-label="Team URL" id="teamUrl" maxlength="4096" required autocomplete="off" placeholder="Paste a link or domain"><button class="primary-btn">Scan &amp; share</button></form>
+      <div class="flexrow" id="localPicker"><select id="localChoice" aria-label="Choose local result"></select><button class="ghost" id="shareExisting">Share selected scan</button></div>
+      <output id="submitted" role="status"></output>
+    </section>
+    <div id="teamTotals"></div>
+    <div class="flexrow teamToolbar"><h3>Shared results</h3>
+      <input id="findShared" type="search" aria-label="Search shared results" placeholder="Domain or reporter">
+      <select id="sharedFilter" aria-label="Filter shared cases"><option>All</option><option>Open</option><option>High</option><option>Medium</option><option>Low</option><option>Resolved</option><option>False positive</option></select>
+    </div>
+    <p id="teamScope"></p><output id="syncStatus" role="status">Loading shared results…</output>
+    <div id="shared"></div><output id="auditLog"></output>`,
   );
-  bind('logout', 'click', 'teamMsg', async () => {
-    await api('logout', {});
-    history.replaceState(null, '', location.pathname + '#team');
-    location.reload();
-  });
-  let known = null;
-  const refreshButton = byId('refreshTeam');
+  const refreshButton = byId('refreshTeam'),
+    submitted = byId('submitted'),
+    sync = byId('syncStatus');
+  const search = byId('findShared'),
+    filter = byId('sharedFilter'),
+    choice = byId('localChoice');
+  let rows = [],
+    known = null,
+    version = 0;
+  function draw() {
+    const q = search.value.trim().toLowerCase();
+    const list = rows.filter(
+      (row) =>
+        [row.host, row.owner].some((v) => v.toLowerCase().includes(q)) &&
+        ['All', row.status, row.level].includes(filter.value),
+    );
+    byId('shared').innerHTML =
+      list
+        .map(
+          (row) => `
+      <article class="sharedResult">
+        <div><strong>${escapeHtml(row.host)}</strong>
+        <p>${escapeHtml(row.owner)} · ${formatDateTime(row.at)}</p></div>
+        <span class="risk-label ${row.level.toLowerCase()}">${row.level} risk · ${row.score}/100</span>
+        <div><strong>${escapeHtml(row.status)}</strong>
+          ${row.reviewer ? '<p>Reviewed by ' + escapeHtml(row.reviewer) + (row.reviewedAt ? ' · ' + formatDateTime(row.reviewedAt) : '') + '</p>' : ''}
+        </div>
+        ${
+          account.role === 'user'
+            ? ''
+            : '<div class="flexrow">' +
+              ['Resolved', 'False positive', 'Open']
+                .filter((v) => row.status !== v)
+                .map((v) => `<button class="ghost" data-case="${row._id}" data-value="${v}">${v}</button>`)
+                .join('') +
+              '</div>'
+        }
+      </article>`,
+        )
+        .join('') ||
+      '<p class="teamEmpty">' +
+        (rows.length
+          ? 'No results match these filters.'
+          : 'No shared results yet. Scan a link above or share a result from this browser.') +
+        '</p>';
+  }
+  search.oninput = filter.onchange = draw;
+  byId('latestShared').onclick = () => {
+    search.value = '';
+    filter.value = 'All';
+    draw();
+    search.focus({ preventScroll: true });
+    search.closest('.teamToolbar').scrollIntoView({ block: 'start' });
+  };
+  function showError(error) {
+    if (!refreshButton.isConnected) return;
+    if (error.status === 401) {
+      clearInterval(watch);
+      window.teamRecords = undefined;
+      account = null;
+      reflectSession();
+      team.innerHTML =
+        '<h3>Session expired</h3><p>Sign in again to view team results.</p><button id="reauth" class="primary-btn">Sign in</button>';
+      byId('teamShortcut').querySelector('span').textContent = 'Team sign-in';
+      byId('reauth').onclick = () => startTeam();
+    } else {
+      sync.textContent = 'Could not update results. ' + error.message + ' Try Refresh results.';
+      byId('teamSummary').textContent = 'Team sync paused. Open Team results to retry.';
+    }
+  }
+  async function refresh() {
+    const request = ++version;
+    try {
+      const data = await api('cases?view=workspace');
+      if (request !== version || !refreshButton.isConnected) return;
+      const { counts: c, recent } = data;
+      if (known && recent.some((r) => !known.has(r._id)))
+        showToast('New shared case in Team workspace', 'info');
+      rows = recent;
+      window.teamRecords = rows;
+      known = new Set(rows.map((r) => r._id));
+      window.syncStudio?.();
+      byId('teamSummary').textContent = c.total
+        ? c.total +
+          ' shared · ' +
+          c.open +
+          ' open · Latest: ' +
+          rows[0].host +
+          ' · ' +
+          rows[0].score +
+          '/100'
+        : 'No shared cases yet. Use Team results to scan & share.';
+      const latest = byId('latestShared');
+      latest.hidden = !rows.length;
+      if (rows.length) {
+        const r = rows[0];
+        latest.innerHTML =
+          '<span><small>Latest result</small><strong>' +
+          escapeHtml(r.host) +
+          '</strong></span><span class="risk-label ' +
+          r.level.toLowerCase() +
+          '">' +
+          r.level +
+          ' risk · ' +
+          r.score +
+          '/100</span><span>' +
+          escapeHtml(r.status) +
+          '</span><span>All results ↓</span>';
+      }
+      byId('teamTotals').innerHTML = [
+        ['Shared', c.total],
+        ['Open', c.open],
+        ['High risk', c.high],
+        ['Resolved', c.resolved],
+        ['False positives', c.dismissed],
+      ]
+        .map(([label, n]) => '<div>' + label + '<strong>' + n + '</strong></div>')
+        .join('');
+      byId('teamScope').textContent =
+        (data.scope === 'own'
+          ? 'Your submissions only. Analysts and admins can review all cases.'
+          : 'All team submissions.') +
+        ' Showing latest ' +
+        rows.length +
+        ' of ' +
+        c.total +
+        '. Team risk thresholds are 30 for Medium and 60 for High. Scores are reported by the scanning device.';
+      sync.textContent = 'Synced · ' + new Date().toLocaleTimeString();
+      draw();
+      if (account.role === 'admin') {
+        const log = await api('audit');
+        if (request === version && refreshButton.isConnected)
+          byId('auditLog').textContent =
+            'Audit log\n' +
+            log.map((e) => formatDateTime(e.at) + ' · ' + e.actor + ' · ' + e.event).join('\n');
+      }
+    } catch (err) {
+      if (request === version) showError(err);
+    }
+  }
+  refreshButton.onclick = refresh;
   const watch = setInterval(() => {
     if (!refreshButton.isConnected) clearInterval(watch);
-    else if (!document.hidden) refreshButton.click();
+    else if (!document.hidden) refresh();
   }, 30000);
-  bind('refreshTeam', 'click', 'teamMsg', async () => {
-    const rows = await api('cases');
-    if (!refreshButton.isConnected) return;
-    if (known && rows.some((r) => !known.has(r._id)))
-      showToast('New shared case in Team workspace', 'info');
-    window.teamRecords = rows;
-    window.syncStudio?.();
-    known = new Set(rows.map((r) => r._id));
-    byId('shared').innerHTML =
-      rows
-        .map(
-          (row) =>
-            `<p>${escapeHtml(row.host)} · ${row.score}/100 · reported by ${escapeHtml(row.owner)} · ${escapeHtml(row.status)} ${account.role === 'user' ? '' : ['Resolved', 'False positive', 'Open'].map((v) => `<button class="ghost" data-case="${escapeHtml(row._id)}" data-value="${v}">${v}</button>`).join('')}</p>`,
-        )
-        .join('') || '<p>No cases shared yet.</p>';
-    if (account.role === 'admin')
-      byId('auditLog').textContent =
-        'Audit log\n' +
-        (await api('audit'))
-          .map((e) => formatDateTime(e.at) + ' · ' + e.actor + ' · ' + e.event)
-          .join('\n');
-  });
+  byId('logout').onclick = async () => {
+    try {
+      await api('logout', {});
+      history.replaceState(null, '', location.pathname + '#team');
+      location.reload();
+    } catch (err) {
+      showError(err);
+    }
+  };
+  async function submit(scan) {
+    if (!scan || scan.error) {
+      submitted.textContent = scan?.error || 'Choose a scan first.';
+      return;
+    }
+    const buttons = [byId('shareExisting'), byId('teamForm').querySelector('button')];
+    buttons.forEach((b) => (b.disabled = true));
+    const text = scan.hostname + ' · ' + scan.riskScore + '/100 · ';
+    submitted.textContent = text + 'Saving…';
+    try {
+      const { record, duplicate } = await shareScan(scan);
+      submitted.textContent =
+        text +
+        record.level +
+        ' risk · ' +
+        (duplicate ? 'Already shared' : 'Saved to team') +
+        ' · ' +
+        record.status +
+        '\n' +
+        reportFacts(scan).Recommendation;
+      search.value = '';
+      filter.value = 'All';
+      await refresh();
+      if (submitted.isConnected) submitted.scrollIntoView({ block: 'nearest' });
+    } catch (err) {
+      submitted.textContent = text + 'Sharing failed. ' + err.message;
+      if (err.status === 401) showError(err);
+    } finally {
+      buttons.forEach((b) => (b.disabled = false));
+    }
+  }
+  byId('teamForm').onsubmit = (e) => {
+    e.preventDefault();
+    const scan = analyzeURL(byId('teamUrl').value);
+    if (!scan.error) {
+      scan.source = 'URL';
+      addScan(scan);
+      renderAll();
+      byId('teamUrl').value = '';
+    }
+    submit(scan);
+  };
+  byId('shareExisting').onclick = () => submit(state.scans.find((s) => s.id === choice.value));
+  updateLocalPicker();
   byId('shared').onclick = async (e) => {
     const id = e.target.dataset.case;
     if (!id) return;
     try {
+      e.target.disabled = true;
       await api('cases/' + id, { status: e.target.dataset.value }, 'PATCH');
-      byId('refreshTeam').click();
+      await refresh();
     } catch (err) {
-      byId('teamMsg').textContent = err.message;
+      showError(err);
+    } finally {
+      e.target.disabled = false;
     }
   };
-  byId('refreshTeam').click();
+  refresh();
+}
+function updateLocalPicker() {
+  const choice = byId('localChoice');
+  if (!choice) return;
+  const last = choice.value;
+  byId('localPicker').hidden = !state.scans.length;
+  choice.replaceChildren(
+    ...state.scans
+      .slice(0, 100)
+      .map(
+        (s) => new Option(s.hostname + ' · ' + s.riskScore + '/100 · ' + formatDateTime(s.createdAt), s.id),
+      ),
+  );
+  if ([...choice.options].some((o) => o.value === last)) choice.value = last;
+}
+async function shareScan(s) {
+  return api('cases', { host: s.hostname, score: s.riskScore, ref: s.id });
 }
 document.addEventListener('click', async (e) => {
-  const { share, lookup } = e.target.dataset || {};
+  if (e.target.closest('[data-open-team]')) {
+    byId('teamShortcut').click();
+    return;
+  }
+  const { quickShare, share = quickShare, lookup } = e.target.dataset || {};
   if (!account || !(share || lookup)) return;
   const s = state.scans.find((x) => x.id === (share || lookup)),
-    out = byId('remoteResult');
+    out = e.target.closest('.flexrow')?.nextElementSibling;
   if (!s || !out) return;
   e.target.disabled = true;
   out.textContent = 'Requesting…';
   try {
     if (share) {
-      await api('cases', { host: s.hostname, score: s.riskScore });
-      out.textContent = 'Shared with your team.';
+      const result = await shareScan(s);
+      out.textContent = result.duplicate ? 'Already shared with your team.' : 'Shared with your team.';
       byId('refreshTeam').click();
       return;
     }

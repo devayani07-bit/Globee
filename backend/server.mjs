@@ -41,6 +41,11 @@ const db = client.db(),
   audit = db.collection('audit');
 await users.createIndex({ name: 1 }, { unique: true });
 await cases.createIndex({ owner: 1, at: -1 });
+await cases.createIndex({ at: -1, _id: -1 });
+await cases.createIndex(
+  { owner: 1, ref: 1 },
+  { unique: true, partialFilterExpression: { ref: { $type: 'string' } } },
+);
 await audit.createIndex({ at: 1 }, { expireAfterSeconds: 90 * 86400 });
 const log = (actor, event) => audit.insertOne({ actor, event, at: new Date() });
 if (process.argv[2] === 'role') {
@@ -225,33 +230,82 @@ app.get('/api/audit', async (req, res) =>
     ? res.json(await audit.find().sort({ at: -1 }).limit(100).toArray())
     : res.sendStatus(403),
 );
-app.get('/api/cases', async (req, res) =>
-  res.json(
-    await cases
-      .find(req.staff ? {} : { owner: req.member.name })
-      .sort({ at: -1 })
-      .limit(100)
-      .toArray(),
-  ),
-);
+const scopeFor = (req) => (req.staff ? {} : { owner: req.member.name });
+const caseLevel = (score) => (score >= 60 ? 'High' : score >= 30 ? 'Medium' : 'Low');
+const presentCase = ({ _id, host, score, at, status, owner, reviewer, reviewedAt }) => ({
+  _id,
+  host,
+  score,
+  at,
+  status,
+  owner,
+  reviewer,
+  reviewedAt,
+  level: caseLevel(score),
+});
+
+app.get('/api/cases', async (req, res) => {
+  const scope = scopeFor(req);
+  if (req.query.view !== 'workspace') {
+    const rows = await cases.find(scope).sort({ at: -1, _id: -1 }).limit(100).toArray();
+    return res.json(rows.map(presentCase));
+  }
+  // Apply permissions before calculating totals, including when no records exist.
+  const [report] = await cases
+    .aggregate([
+      { $match: scope },
+      { $sort: { at: -1, _id: -1 } },
+      {
+        $facet: {
+          recent: [{ $limit: 100 }],
+          counts: [
+            {
+              $group: {
+                _id: null,
+                total: { $sum: 1 },
+                high: { $sum: { $cond: [{ $gte: ['$score', 60] }, 1, 0] } },
+                open: { $sum: { $cond: [{ $eq: ['$status', 'Open'] }, 1, 0] } },
+                resolved: { $sum: { $cond: [{ $eq: ['$status', 'Resolved'] }, 1, 0] } },
+                dismissed: { $sum: { $cond: [{ $eq: ['$status', 'False positive'] }, 1, 0] } },
+              },
+            },
+            { $project: { _id: 0 } },
+          ],
+        },
+      },
+    ])
+    .toArray();
+  res.json({
+    scope: req.staff ? 'team' : 'own',
+    counts: report.counts[0] ?? { total: 0, high: 0, open: 0, resolved: 0, dismissed: 0 },
+    recent: report.recent.map(presentCase),
+  });
+});
 const domain = (h) =>
   typeof h === 'string' &&
   h.length <= 253 &&
   !isIP(h) &&
   /^(?:(?!-)[a-z0-9-]{1,63}(?<!-)\.)+[a-z]{2,63}$/.test(h);
 app.post('/api/cases', async (req, res) => {
-  const { host, score } = req.body || {};
+  const { host, score, ref } = req.body || {};
   if (!domain(host) || !Number.isInteger(score) || score < 0 || score > 100)
-    return fail(res, 'Expected a public hostname and a score.');
-  const entry = await cases.insertOne({
-    owner: req.member.name,
-    host,
-    score,
-    status: 'Open',
-    at: new Date(),
-  });
-  await log(req.member.name, 'Shared case ' + entry.insertedId);
-  res.json({ ok: true });
+    return fail(res, 'Sharing needs a public domain and a score. IP addresses stay local.');
+  if (ref !== undefined && (typeof ref !== 'string' || !/^scan_[a-z0-9]{6,32}$/.test(ref)))
+    return fail(res, 'Invalid scan reference.');
+  const entry = { owner: req.member.name, host, score, status: 'Open', at: new Date() };
+  if (ref !== undefined) {
+    const filter = { owner: entry.owner, ref };
+    const result = await cases.updateOne(filter, { $setOnInsert: entry }, { upsert: true });
+    if (!result.upsertedCount) {
+      const existing = await cases.findOne(filter);
+      if (!existing || existing.host !== host || existing.score !== score)
+        return fail(res, 'This scan has changed. Run a new scan to share the updated result.', 409);
+      return res.json({ ok: true, duplicate: true, record: presentCase(existing) });
+    }
+    entry._id = result.upsertedId;
+  } else entry._id = (await cases.insertOne(entry)).insertedId;
+  await log(entry.owner, 'Shared case ' + entry._id);
+  res.json({ ok: true, duplicate: false, record: presentCase(entry) });
 });
 app.patch('/api/cases/:id', async (req, res) => {
   if (!req.staff) return res.sendStatus(403);
@@ -262,7 +316,7 @@ app.patch('/api/cases/:id', async (req, res) => {
     return fail(res, 'Invalid case.');
   const update = await cases.updateOne(
     { _id: new ObjectId(req.params.id) },
-    { $set: { status: req.body.status, reviewer: req.member.name } },
+    { $set: { status: req.body.status, reviewer: req.member.name, reviewedAt: new Date() } },
   );
   if (!update.matchedCount) return res.sendStatus(404);
   await log(req.member.name, req.body.status + ' ' + req.params.id);

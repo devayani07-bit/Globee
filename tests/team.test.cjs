@@ -60,7 +60,36 @@ test(
       code: otp.generate({ timestamp: Date.now() - 30000 }),
     });
     assert.equal((await request('me')).role, 'user');
-    await request('cases', { host: 'example.org', score: 75 });
+    const workspace = () => request('cases?view=workspace');
+    assert.equal((await workspace()).counts.total, 0);
+    const scan = {
+      host: 'example.org',
+      score: 75,
+      ref: 'scan_abc12345',
+      url: 'https://example.org/private',
+      note: 'private',
+    };
+    const saved = await request('cases', scan);
+    assert.equal(saved.record.level, 'High');
+    assert.equal(saved.record.owner, name);
+    assert.equal((await request('cases', scan)).duplicate, true);
+    await request('cases', { ...scan, score: 10 }, 409);
+    await request('cases', { ...scan, host: 'example.org/path' }, 400);
+    const report = await workspace();
+    assert.equal(report.scope, 'own');
+    assert.deepEqual(report.counts, { total: 1, high: 1, open: 1, resolved: 0, dismissed: 0 });
+    assert.ok(!JSON.stringify(report).includes('private'));
+    const { MongoClient } = require('mongodb');
+    const dbClient = await MongoClient.connect(env.MONGODB_URI);
+    try {
+      await dbClient
+        .db()
+        .collection('cases')
+        .insertOne({ host: 'other.example', at: new Date(), owner: 'another', status: 'Open', score: 40 });
+    } finally {
+      await dbClient.close();
+    }
+    assert.equal((await workspace()).counts.total, 1);
     const [row] = await request('cases');
     assert.equal(row.host, 'example.org');
     await request('cases/' + row._id, { status: 'Resolved' }, 403, 'PATCH');
@@ -68,6 +97,11 @@ test(
     execFileSync(process.execPath, ['backend/server.mjs', 'role', name, 'analyst'], { env });
     await request('cases/' + row._id, { status: 'Resolved' }, 200, 'PATCH');
     await request('audit', null, 403);
+    const analyst = await workspace();
+    assert.equal(analyst.scope, 'team');
+    assert.equal(analyst.counts.resolved, 1);
+    assert.equal(analyst.recent.find((v) => v._id === row._id).reviewer, name);
+    assert.ok(analyst.recent.some((v) => v.host === 'other.example' && v.level === 'Medium'));
     execFileSync(process.execPath, ['backend/server.mjs', 'role', name, 'admin'], { env });
     assert.ok((await request('audit')).length >= 4);
     await request('logout', {});
