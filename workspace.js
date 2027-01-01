@@ -964,6 +964,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.id === 'trySample' || b.id === 'runExample') {
+      document.querySelector('.quickScan').open = true;
       runScan(
         document.querySelector('.sample-chip.high').dataset.sample,
         byId('overviewScanResult'),
@@ -974,7 +975,7 @@ document.addEventListener('DOMContentLoaded', () => {
       byId('overviewScanResult').scrollIntoView({ block: 'nearest' });
     }
     if (b.dataset.tool) {
-      showPage('lab');
+      showPage(({qrFile:'qr',mail:'email'})[b.dataset.tool] || 'lab');
       const field = byId(b.dataset.tool);
       field.focus();
       field.scrollIntoView({ block: 'center' });
