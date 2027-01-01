@@ -82,6 +82,8 @@ for (const file of [
   'workspace.js',
   'studio.js',
   'style.css',
+  'theme.css',
+  'theme.js',
   'fonts.css',
   'node_modules/jsqr/dist/jsQR.js',
   'node_modules/lucide/dist/umd/lucide.min.js',

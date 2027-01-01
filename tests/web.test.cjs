@@ -9,7 +9,9 @@ function app() {
   });
   const w = dom.window;
   w.eval(
-    ['model.js', 'script.js', 'workspace.js'].map((f) => fs.readFileSync(f, 'utf8')).join('\n') +
+    ['theme.js', 'model.js', 'script.js', 'workspace.js']
+      .map((f) => fs.readFileSync(f, 'utf8'))
+      .join('\n') +
       '\nObject.assign(window,{analyzeURL,reviewEmail,trainModel,prediction,importURLs,reportRows,redactedBrief});',
   );
   w.document.dispatchEvent(new w.Event('DOMContentLoaded'));
@@ -117,7 +119,7 @@ test('studio filters, theme persistence and accessible review drawer', () => {
     this.open = false;
   };
   studio.eval(
-    ['model.js', 'script.js', 'workspace.js', 'studio.js']
+    ['theme.js', 'model.js', 'script.js', 'workspace.js', 'studio.js']
       .map((f) => fs.readFileSync(f, 'utf8'))
       .join('\n'),
   );
@@ -140,4 +142,51 @@ test('studio filters, theme persistence and accessible review drawer', () => {
   get('modalCloseBtn').click();
   assert.equal(studio.document.querySelector('.app-layout').inert, false);
   studio.close();
+});
+
+test('appearance applies before first paint, follows system changes and resets independently', () => {
+  const w = app(),
+    d = w.document,
+    theme = w.shieldAppearance;
+  assert.equal(d.documentElement.dataset.theme, 'original');
+  for (const mode of ['dark', 'light', 'original']) {
+    const card = d.querySelector('[data-mode="' + mode + '"]');
+    card.click();
+    assert.equal(card.getAttribute('aria-pressed'), 'true');
+    assert.equal(d.documentElement.dataset.theme, mode);
+    assert.equal(d.querySelectorAll('[data-mode][aria-pressed=true]').length, 1);
+  }
+  theme.update({
+    density: 'compact',
+    glass: false,
+    collapsed: true,
+    motion: false,
+    glow: 12,
+    size: 'large',
+    accent: '#00aaff',
+    system: true,
+  });
+  const copy = new JSDOM('<html><head></head><body></body></html>', {
+    url: 'https://site.example/',
+    runScripts: 'outside-only',
+  }).window;
+  const key = 'phishshield.appearance.v1';
+  copy.localStorage.setItem(key, w.localStorage.getItem(key));
+  let change;
+  const system = { matches: true, addEventListener: (_, fn) => (change = fn) };
+  copy.matchMedia = () => system;
+  copy.eval(fs.readFileSync('theme.js', 'utf8'));
+  assert.equal(copy.document.documentElement.dataset.theme, 'dark');
+  system.matches = false;
+  change();
+  assert.equal(copy.document.documentElement.dataset.theme, 'light');
+  assert.equal(copy.shieldAppearance.snapshot().glow, 12);
+  assert.equal(copy.document.documentElement.dataset.motion, 'false');
+  assert.equal(copy.document.body.classList.contains('folded'), true);
+  d.getElementById('defaults').click();
+  assert.equal(theme.snapshot().system, false);
+  assert.equal(theme.snapshot().glass, true);
+  assert.equal(theme.snapshot().mode, 'original');
+  copy.close();
+  w.close();
 });

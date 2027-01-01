@@ -86,7 +86,7 @@
   function widgets() {
     popup(
       'Dashboard settings',
-      '<label>Display name on this device<input maxlength="32" id="nickname" placeholder="Your name"></label><label>Appearance<select id="palette"><option value="dark">Dark</option><option value="light">Light</option><option value="purple">Midnight Purple</option><option value="oled">OLED Black</option></select></label>' +
+      '<label>Display name on this device<input maxlength="32" id="nickname" placeholder="Your name"></label><label>Appearance<select id="palette"><option value="original">Original</option><option value="dark">Dark</option><option value="light">Light</option><option value="purple">Midnight Purple</option><option value="oled">OLED Black</option></select></label>' +
         Object.entries(settings)
           .map(
             ([id, name]) => '<label><input type="checkbox" data-widget="' + id + '"> ' + name + '</label>',
@@ -202,6 +202,7 @@
   }
   fold(localStorage.psFold === '1');
   $('fold').onclick = () => {
+    if(window.shieldAppearance)return window.shieldAppearance.update({collapsed: !window.shieldAppearance.snapshot().collapsed});
     localStorage.psFold = localStorage.psFold === '1' ? '0' : '1';
     fold(localStorage.psFold === '1');
   };
@@ -234,7 +235,7 @@
         if (e.key === 'Enter') el.click();
       };
     });
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    if (document.documentElement.dataset.motion!=='false' && !matchMedia('(prefers-reduced-motion: reduce)').matches)
       all('.active .stat-card h2').forEach((h) => {
         if (h.dataset.counted) return;
         h.dataset.counted = '1';
@@ -266,7 +267,7 @@
     };
     const art = one('.radarArt').cloneNode(true);
     art.className = 'authArt';
-    art.innerHTML = art.innerHTML.replace(/(id="|#)(face|shell|beam|halo|crest)\b/g, '$1auth-$2');
+
     art.insertAdjacentHTML('beforeend', '<h2>PhishShield</h2><p>Team workspace</p>');
     $('team').prepend(art);
   };
@@ -423,7 +424,7 @@
     setInterval(check, 60000);
     $('insights').innerHTML = '<div class="skeleton" role="status">Loading activity…</div>';
     const js = document.createElement('script');
-    js.src = '/insights.js?v=41';
+    js.src = '/insights.js?v=51';
     js.onerror = () => {
       $('insights').replaceChildren();
       showToast('Activity chart unavailable. Weekly charts still work.');

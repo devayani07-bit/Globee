@@ -55,7 +55,7 @@ function saveThresholds(thresholds) {
 }
 
 function getTheme() {
-  return localStorage.getItem(STORAGE_KEYS.theme) || 'dark';
+  return window.shieldAppearance?.snapshot().mode || localStorage.getItem(STORAGE_KEYS.theme) || 'original';
 }
 
 function saveTheme(theme) {
@@ -721,16 +721,14 @@ function applyTheme(theme) {
   } else {
     document.documentElement.setAttribute('data-theme',theme);
   }
-  const themeSwitch = document.getElementById('themeSwitch');
-  if (themeSwitch) themeSwitch.checked = theme === 'light';
-
   const themeToggleBtn = document.getElementById('themeToggleBtn');
-  if (themeToggleBtn) themeToggleBtn.innerHTML = `<i data-lucide="${theme === 'light' ? 'sun' : 'moon'}"></i>`;
+  if (themeToggleBtn) themeToggleBtn.innerHTML = '<i data-lucide="sun"></i><i data-lucide="moon"></i>';
   refreshIcons();
 }
 
 function setTheme(theme) {
-  saveTheme(theme);
+
+  if (window.shieldAppearance) window.shieldAppearance.choose(theme); else saveTheme(theme);
   applyTheme(theme);
 }
 
@@ -780,8 +778,8 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('profileSettingsBtn').addEventListener('click', () => showPage('settings'));
 
   // Theme toggles
-  document.getElementById('themeToggleBtn').addEventListener('click', () => setTheme(getTheme() === 'light' ? 'dark' : 'light'));
-  document.getElementById('themeSwitch').addEventListener('change', (e) => setTheme(e.target.checked ? 'light' : 'dark'));
+  document.getElementById('themeToggleBtn').addEventListener('click', () => setTheme(getTheme() === 'light' ? (localStorage.getItem('phishshield.lastNight') || 'original') : 'light'));
+
 
   // Security tip bell
   // Scanner forms

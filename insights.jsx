@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { AppearanceProvider, AppearanceContext } from './Appearance.jsx';
+import React, { useState, useContext } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -9,7 +10,9 @@ function ActivityPanel({ scans, shared }) {
     [selected, pick] = useState(null);
   const remote = team && !!shared;
   const rows = remote ? shared : scans;
-  const reduce = useReducedMotion();
+  const { motion: animate, size } = useContext(AppearanceContext);
+  const reduce = useReducedMotion() || !animate;
+  const tickSize = size === 'large' ? 13 : size === 'small' ? 10 : 11;
   const days = Array.from({ length: range }, (_, i) => {
     const date = new Date();
     date.setDate(date.getDate() - range + 1 + i);
@@ -72,8 +75,8 @@ function ActivityPanel({ scans, shared }) {
           <AreaChart data={days} margin={{ left: 0, top: 15, right: 10 }}>
             <defs>
               <linearGradient id="wave" x1="0" y1="0" x2="0" y2="1">
-                <stop stopColor="#8b5cf6" stopOpacity=".45" />
-                <stop offset="1" stopColor="#8b5cf6" stopOpacity=".01" />
+                <stop stopColor="var(--accent-2)" stopOpacity=".45" />
+                <stop offset="1" stopColor="var(--accent-2)" stopOpacity=".01" />
               </linearGradient>
             </defs>
             <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 5" />
@@ -82,14 +85,14 @@ function ActivityPanel({ scans, shared }) {
               axisLine={false}
               tickLine={false}
               minTickGap={20}
-              tick={{ fill: 'var(--text-muted)', fontSize: 11 }}
+              tick={{ fill: 'var(--text-muted)', fontSize: tickSize }}
             />
             <YAxis
               width={25}
               allowDecimals={false}
               axisLine={false}
               tickLine={false}
-              tick={{ fill: 'var(--text-muted)', fontSize: 11 }}
+              tick={{ fill: 'var(--text-muted)', fontSize: tickSize }}
             />
             <Tooltip
               isAnimationActive={false}
@@ -102,7 +105,7 @@ function ActivityPanel({ scans, shared }) {
             <Area
               type="monotone"
               dataKey="Total"
-              stroke="#9672ff"
+              stroke="var(--ink)"
               strokeWidth={2.5}
               fill="url(#wave)"
               isAnimationActive={!reduce}
@@ -152,5 +155,11 @@ function ActivityPanel({ scans, shared }) {
   );
 }
 const root = createRoot(document.getElementById('insights'));
-window.paintActivity = (scans, team) => root.render(<ActivityPanel scans={scans} shared={team} />);
+window.paintActivity = (scans, team) =>
+  root.render(
+    <AppearanceProvider>
+      <ActivityPanel scans={scans} shared={team} />
+    </AppearanceProvider>,
+  );
+window.paintActivity([], null);
 window.syncStudio();
