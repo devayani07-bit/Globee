@@ -677,7 +677,7 @@ function renderAll() {
 /* -------------------------------- NAVIGATION -------------------------------- */
 
 const PAGE_LABELS = {
-  lab: 'Scan Tools', cases: 'Investigations', overview: 'Overview',
+  home: 'Home', qr: 'QR image', email: 'Email review', model: 'Phishing model', lab: 'Scan Tools', cases: 'Investigations', overview: 'Overview',
   scanner: 'URL Scanner',
   intel: 'Threat Intelligence',
   history: 'Scan History',
@@ -686,7 +686,18 @@ const PAGE_LABELS = {
   settings: 'Settings'
 };
 
-function showPage(pageId) {
+
+const toolPages = ['lab','qr','email','model'];
+function showPage(route, push = true) {
+  if (!Object.hasOwn(PAGE_LABELS, route)) route = 'home';
+  const pageId = toolPages.includes(route) ? 'lab' : route;
+  if (push && location.hash !== '#' + route) history.pushState(null, '', '#' + route);
+  document.title = PAGE_LABELS[route] + ' — PhishShield';
+  document.querySelectorAll('[data-module]').forEach(panel => panel.hidden = panel.dataset.module !== route);
+  document.querySelectorAll('.dock a, .toolTabs a').forEach(link => {
+    if (link.hash === '#' + route) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  });
   document.querySelectorAll('.page').forEach((p) => p.classList.remove('active'));
   const target = document.getElementById('page-' + pageId);
   if (target) target.classList.add('active');
@@ -695,9 +706,11 @@ function showPage(pageId) {
     btn.classList.toggle('active', btn.dataset.page === pageId);
   });
 
-  document.getElementById('breadcrumbLabel').textContent = PAGE_LABELS[pageId] || pageId;
+  document.getElementById('breadcrumbLabel').textContent = PAGE_LABELS[route];
   closeMobileSidebar();
 
+  target.tabIndex = -1;
+  target.focus({preventScroll:true});
   window.scrollTo?.(0,0);
   if (pageId === 'history') renderHistoryTable();
   window.syncStudio?.();
@@ -705,10 +718,15 @@ function showPage(pageId) {
 }
 
 function closeMobileSidebar() {
+  document.getElementById('sidebar').inert = true;
+  document.querySelector('.main-content').inert = false;
   document.getElementById('sidebar').classList.remove('sidebar-open');
   document.getElementById('sidebarOverlay').classList.remove('visible');
 }
 function openMobileSidebar() {
+  document.getElementById('sidebar').inert = false;
+  document.querySelector('.main-content').inert = true;
+  document.getElementById('mobileCloseBtn').focus();
   document.getElementById('sidebar').classList.add('sidebar-open');
   document.getElementById('sidebarOverlay').classList.add('visible');
 }
@@ -869,3 +887,26 @@ document.addEventListener('DOMContentLoaded', () => {
   refreshIcons();
 });
 
+
+document.addEventListener('DOMContentLoaded', () => {
+  const restore = () => {
+    if (['#team','#register'].includes(location.hash)) return;
+    showPage(location.hash.slice(1), false);
+  };
+  closeMobileSidebar();
+  restore();
+  window.addEventListener('hashchange', restore);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.querySelector('.sidebar-open') && !document.querySelector('dialog[open]')) {
+      closeMobileSidebar();
+      document.getElementById('mobileMenuBtn').focus();
+    }
+  });
+  const streams = document.querySelector('.streams');
+  for (const color of ['#ff7944','#ad50ff']) {
+    const lines = Array.from({length: 54}, (_, i) =>
+      '<path d="M-45 '+(204+i*3)+' C105 '+(24+i*1.6)+' 250 '+(188-i*2.4)+' '+(277-i*2)+' 455" stroke-opacity="'+(i===2?1:0.32-i*.005)+'" stroke-width="'+(i===2?2:0.9)+'"/>'
+    ).join('');
+    streams.insertAdjacentHTML('beforeend','<svg viewBox="0 0 360 450" fill="none" stroke="'+color+'">'+lines+'</svg>');
+  }
+});
