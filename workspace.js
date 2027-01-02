@@ -364,11 +364,10 @@ async function startTeam(afterLogin = false) {
     team.insertAdjacentHTML(
       'beforeend',
       `<p>First visit? Create your PhishShield account before signing in. Your Render and GitHub logins are separate.</p>
-      <details id="enrollment" style="width:100%"><summary style="cursor:pointer;color:var(--text);font-weight:700">Create account with invitation</summary>
-      <p>Step 1 of 2 · Enter your private invitation code. You will need an authenticator app.</p>
-      <input type="password" id="invite" aria-label="Invitation code" autocomplete="off" placeholder="Invitation code">
+      <details id="enrollment" style="width:100%"><summary style="cursor:pointer;color:var(--text);font-weight:700">Create account</summary>
+      <p>Step 1 of 2 · Set up an authenticator app to create your account.</p>
       <button class="primary-btn" style="margin-top:12px" id="enroll">Set up authenticator</button>
-      <output role="alert" id="inviteFeedback"></output></details>
+      <output role="alert" id="setupFeedback"></output></details>
       <div id="setup" hidden><p>Step 2 of 2 · Scan this private QR code in your authenticator app. Complete registration within five minutes. Do not share this QR code or key.</p><img width="240" height="240" style="max-width:100%;height:auto" alt="Private authenticator setup QR" id="authQR"><details><summary>Use manual setup key</summary><output id="manualKey"></output></details><button id="cancelSetup" class="ghost">Back to sign in</button></div>
       <div id="loginPanel" style="width:100%"><p id="loginHint">Already registered? Sign in with your PhishShield credentials.</p>
       <form id="login"><label>Username<input name="name" autocomplete="username" pattern="[a-z0-9_\\-]{3,32}" required></label>
@@ -386,20 +385,17 @@ async function startTeam(afterLogin = false) {
     enrollment.ontoggle = syncPanel;
     if (location.hash === '#register') enrollment.open = true;
     syncPanel();
-    bind('enroll', 'click', 'inviteFeedback', async (button) => {
-      const invite = byId('invite').value.trim();
-      if (!invite) throw Error('Enter your invitation code first.');
+    bind('enroll', 'click', 'setupFeedback', async (button) => {
       button.disabled = true;
-      byId('inviteFeedback').textContent = 'Preparing your QR code…';
+      byId('setupFeedback').textContent = 'Preparing your QR code…';
       let response;
       try {
-        response = await api('enroll', { invite });
+        response = await api('enroll', {});
       } finally {
         button.disabled = false;
       }
       const { secret, qr } = response;
-      byId('invite').value = '';
-      byId('inviteFeedback').textContent = '';
+      byId('setupFeedback').textContent = '';
       byId('teamMsg').textContent = '';
       byId('login').reset();
       byId('loginFeedback').textContent = '';
@@ -420,8 +416,8 @@ async function startTeam(afterLogin = false) {
         enrollment.hidden = false;
         enrollment.open = true;
         syncPanel();
-        byId('inviteFeedback').textContent =
-          'Setup expired. Enter the invitation again and scan the new QR code.';
+        byId('setupFeedback').textContent =
+          'Setup expired. Select Set up authenticator again and scan the new QR code.';
         byId('loginHint').textContent = 'Already registered? Sign in with your PhishShield credentials.';
         byId('login').querySelector('button').textContent = 'Sign in';
         byId('login').elements.password.autocomplete = 'current-password';
@@ -457,7 +453,7 @@ async function startTeam(afterLogin = false) {
       } catch (err) {
         feedback.textContent =
           err.status === 400 && !register
-            ? 'Sign-in failed. New here? Choose Create account with invitation above. Otherwise check your username, password and a fresh authenticator code.'
+            ? 'Sign-in failed. New here? Choose Create account above. Otherwise check your username, password and a fresh authenticator code.'
             : err.message;
         e.target.elements.code.value = '';
         feedback.scrollIntoView({ block: 'nearest' });

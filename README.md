@@ -16,7 +16,7 @@ History including URLs and local decisions is shared by anyone using this browse
 
 ## Optional team server
 
-The public Pages site has no account server. The Node server serves the same interface with a same-origin API. Use [first-time registration](https://phishshield-team.onrender.com/#register) or [team sign-in](https://phishshield-team.onrender.com/#team). Team controls appear under Investigations. Registration requires an invitation and authenticator setup. Users explicitly share a hostname and client-reported score. Analysts review all shared cases. Admins can also see the last 100 audit events. Role changes use the server console. The log has a 90-day TTL. The server does not automatically sync private history.
+The public Pages site has no account server. The Node server serves the same interface with a same-origin API. Use [first-time registration](https://phishshield-team.onrender.com/#register) or [team sign-in](https://phishshield-team.onrender.com/#team). Team controls appear under Investigations. Registration is open to everyone and requires authenticator setup. New users can only view their own cases. Users explicitly share a hostname and client-reported score. Analysts review all shared cases. Admins can also see the last 100 audit events. Role changes use the server console. The log has a 90-day TTL. The server does not automatically sync private history.
 
 Use Node 24 and MongoDB 7 or newer. From the repository root run `npm ci --ignore-scripts`. Create a local ignored file named `.env` with these entries, substituting independent random secrets. Generate each with a separate run of `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
 
@@ -24,13 +24,12 @@ Use Node 24 and MongoDB 7 or newer. From the repository root run `npm ci --ignor
 MONGODB_URI=mongodb://127.0.0.1:27017/phishshield
 SESSION_SECRET=<random session secret>
 OTP_KEY=<64 hexadecimal characters>
-INVITE_CODE=<private invitation code>
 ORIGIN=http://localhost:5000
 ```
 
-Start MongoDB and run `node --env-file=.env backend/server.mjs`. Open http://localhost:5000 and go to Investigations → Create account with invitation. Enter the private invitation code, add the time-based key to your authenticator and complete registration within five minutes. Use lowercase usernames. Protect the OTP key and database backups. There is no self-service account recovery. To grant an existing user a role, run `node --env-file=.env backend/server.mjs role username analyst` with user, analyst or admin as the last argument. Verify the username before changing access.
+Start MongoDB and run `node --env-file=.env backend/server.mjs`. Open http://localhost:5000 and go to Investigations → Create account → Set up authenticator. Add the time-based key to your authenticator and complete registration within five minutes. Use lowercase usernames. Protect the OTP key and database backups. There is no self-service account recovery. To grant an existing user a role, run `node --env-file=.env backend/server.mjs role username analyst` with user, analyst or admin as the last argument. Verify the username before changing access.
 
-For hosted use, configure render.yaml with a dedicated MongoDB database credential, an independently generated OTP_KEY and an invitation code. Keep all secrets in hosting settings. Set ORIGIN to the exact public HTTPS origin without a trailing slash for custom domains. Only enable ONE_PROXY behind one trusted reverse proxy. Keep the server on one instance with the included in-memory rate limiter. Use shared rate limits before scaling. Review data retention, access controls and provider terms before organizational use.
+For hosted use, configure render.yaml with a dedicated MongoDB database credential and an independently generated OTP_KEY. Keep all secrets in hosting settings. Set ORIGIN to the exact public HTTPS origin without a trailing slash for custom domains. Only enable ONE_PROXY behind one trusted reverse proxy. Keep the server on one instance with the included in-memory rate limiter. Use shared rate limits before scaling. Review data retention, access controls and provider terms before organizational use.
 
 Optionally set VT_KEY on the server for VirusTotal domain reports. Only click the lookup button for a public hostname you are authorized to disclose. The service sends the hostname to VirusTotal and requests the last known report. Domain age and observed certificate dates can be missing or outdated. This check does not perform a live TLS handshake or verify trust chains. A successful response never changes the local risk score.
 

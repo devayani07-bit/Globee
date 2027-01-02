@@ -16,7 +16,6 @@ const {
   MONGODB_URI,
   SESSION_SECRET,
   OTP_KEY,
-  INVITE_CODE,
   VT_KEY,
   PORT = 5000,
   ORIGIN = process.env.RENDER_EXTERNAL_URL || 'http://localhost:5000',
@@ -24,10 +23,9 @@ const {
 if (
   !MONGODB_URI ||
   !(SESSION_SECRET?.length >= 32) ||
-  !/^[a-f0-9]{64}$/i.test(OTP_KEY) ||
-  !(INVITE_CODE?.length >= 20)
+  !/^[a-f0-9]{64}$/i.test(OTP_KEY)
 )
-  throw Error('Configure MongoDB, session, OTP and invitation secrets first.');
+  throw Error('Configure MongoDB, session and OTP secrets first.');
 const secure = ORIGIN.startsWith('https://');
 if (
   new URL(ORIGIN).origin !== ORIGIN ||
@@ -163,7 +161,6 @@ app.post('/api/inspect', limit(8, 60000), async (req, res) => {
 });
 const authLimit = limit(12, 15 * 60000);
 app.post('/api/enroll', authLimit, async (req, res) => {
-  if (req.body?.invite !== INVITE_CODE) return fail(res, 'Invitation required.', 403);
   const secret = new Secret({ size: 20 }).base32;
   req.session.pending = { secret, expires: Date.now() + 300000 };
   const totp = new TOTP({ issuer: 'PhishShield', label: 'Team', secret: Secret.fromBase32(secret) });
